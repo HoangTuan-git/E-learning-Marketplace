@@ -28,7 +28,7 @@ export function StudentWallet() {
         setTransactions(txs.items || []);
         setOrders(myOrders.items || []);
       } catch {
-        setError("Khong the tai du lieu vi luc nay.");
+        setError("Không thể tải dữ liệu ví lúc này.");
       } finally {
         setLoading(false);
       }
@@ -49,19 +49,19 @@ export function StudentWallet() {
 
   return (
     <div>
-      <h1 className="text-2xl mb-1" style={{ fontWeight: 700 }}>Vi va lich su giao dich</h1>
-      <p className="text-sm text-gray-500 mb-6">Du lieu duoc dong bo truc tiep tu wallet va order service</p>
+      <h1 className="text-2xl mb-1" style={{ fontWeight: 700 }}>Ví và lịch sử giao dịch</h1>
+      <p className="text-sm text-gray-500 mb-6">Dữ liệu được đồng bộ trực tiếp từ wallet và order service</p>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Metric label="So du vi" value={formatPrice(balance)} />
-        <Metric label="Tong chi tieu" value={formatPrice(totalSpent)} />
-        <Metric label="Tong tiet kiem" value={formatPrice(totalDiscount)} />
+        <Metric label="Số dư ví" value={formatPrice(balance)} />
+        <Metric label="Tổng chi tiêu" value={formatPrice(totalSpent)} />
+        <Metric label="Tổng tiết kiệm" value={formatPrice(totalDiscount)} />
       </div>
 
       {loading ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-          Dang tai giao dich...
+          Đang tải giao dịch...
         </div>
       ) : error ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error}</div>
@@ -69,22 +69,22 @@ export function StudentWallet() {
         <div className="space-y-6">
           <section className="rounded-xl border bg-white">
             <div className="border-b px-4 py-3">
-              <p className="text-sm" style={{ fontWeight: 700 }}>Lich su don hang</p>
+              <p className="text-sm" style={{ fontWeight: 700 }}>Lịch sử đơn hàng</p>
             </div>
             {orders.length === 0 ? (
-              <Empty text="Chua co don hang nao." />
+              <Empty text="Chưa có đơn hàng nào." />
             ) : (
               <div className="divide-y">
                 {orders.map((order) => (
                   <div key={order.id} className="px-4 py-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p style={{ fontWeight: 600 }}>Don #{order.id.slice(0, 8)}</p>
+                      <p style={{ fontWeight: 600 }}>Đơn #{order.id.slice(0, 8)}</p>
                       <span className={`rounded-full px-2.5 py-1 text-xs ${order.status === "PAID" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
                         {order.status}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-gray-500">
-                      {order.items.length} khoa hoc • Tong {formatPrice(order.total)}
+                      {order.items.length} khóa học • Tổng {formatPrice(order.total)}
                     </p>
                     <p className="mt-1 text-xs text-gray-400">
                       {new Date(order.createdAt || order.paidAt || Date.now()).toLocaleString("vi-VN")}
@@ -97,10 +97,10 @@ export function StudentWallet() {
 
           <section className="rounded-xl border bg-white">
             <div className="border-b px-4 py-3">
-              <p className="text-sm" style={{ fontWeight: 700 }}>Lich su vi</p>
+              <p className="text-sm" style={{ fontWeight: 700 }}>Lịch sử ví</p>
             </div>
             {transactions.length === 0 ? (
-              <Empty text="Chua co giao dich vi." />
+              <Empty text="Chưa có giao dịch ví." />
             ) : (
               <div className="divide-y">
                 {transactions.map((tx) => (

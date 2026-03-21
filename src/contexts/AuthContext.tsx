@@ -48,7 +48,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (cachedUser) {
         try {
-          setUser(JSON.parse(cachedUser));
+          const parsed = JSON.parse(cachedUser) as User;
+          const hasLegacySeed =
+            parsed?.fullName === "Jonathan Doe"
+            || String(parsed?.avatarUrl || "").includes("pravatar.cc");
+
+          if (hasLegacySeed) {
+            localStorage.removeItem("authUser");
+          } else {
+            setUser(parsed);
+          }
         } catch {
           localStorage.removeItem("authUser");
         }

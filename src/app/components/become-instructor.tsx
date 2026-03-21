@@ -20,7 +20,11 @@ export function BecomeInstructorPage() {
         <div className="max-w-4xl mx-auto px-4 text-center">
           <h1 className="text-3xl md:text-4xl mb-4" style={{ fontWeight: 700 }}>Trở thành giảng viên</h1>
           <p className="text-white/80 max-w-xl mx-auto mb-6">Chia sẻ kiến thức, truyền cảm hứng và kiếm thu nhập từ chuyên môn của bạn.</p>
-          <button onClick={() => setShowForm(true)} className="bg-white text-[#3dcbb1] px-8 py-3 rounded-lg hover:bg-gray-100 transition" style={{ fontWeight: 600 }}>
+          <button
+            onClick={() => setShowForm(true)}
+            className="bg-white px-8 py-3 rounded-lg hover:bg-gray-100 transition border border-white/60"
+            style={{ fontWeight: 700, color: "#1f8f7d" }}
+          >
             Tôi muốn trở thành giảng viên
           </button>
         </div>

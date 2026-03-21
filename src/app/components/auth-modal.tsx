@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button, Form, Input, message } from "antd";
 import { useAuth } from "../../contexts/AuthContext";
 
 interface AuthModalProps {
@@ -13,14 +14,11 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
   const { login, register, verifyOtp, resendOtp, forgotPassword, loginWithGoogle } = useAuth();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const googleInitializedRef = useRef(false);
+  const [form] = Form.useForm();
+  const [messageApi, contextHolder] = message.useMessage();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleReady, setIsGoogleReady] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [step, setStep] = useState<"form" | "otp" | "forgot">("form");
 
   const isSignup = mode === "signup";
@@ -43,19 +41,18 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
           callback: async (response) => {
             const idToken = response.credential;
             if (!idToken) {
-              setError("Không nhận được Google ID token. Vui lòng thử lại.");
+              messageApi.error("Không nhận được Google ID token. Vui lòng thử lại.");
               setIsLoading(false);
               return;
             }
 
-            setError("");
-            setMessage("");
             setIsLoading(true);
             try {
               await loginWithGoogle(idToken);
+              messageApi.success("Đăng nhập Google thành công.");
               onSuccess?.();
             } catch (err: unknown) {
-              setError((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
+              messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
             } finally {
               setIsLoading(false);
             }
@@ -84,7 +81,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
 
     const handleError = () => {
       if (!isCancelled) {
-        setError("Không thể tải Google Identity Services. Vui lòng thử lại sau.");
+        messageApi.error("Không thể tải Google Identity Services. Vui lòng thử lại sau.");
         setIsGoogleReady(false);
       }
     };
@@ -106,21 +103,19 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
       script?.removeEventListener("load", handleLoad);
       script?.removeEventListener("error", handleError);
     };
-  }, [googleClientId, loginWithGoogle, onSuccess]);
+  }, [googleClientId, loginWithGoogle, messageApi, onSuccess]);
 
   const handleGoogleLogin = async () => {
     if (!googleClientId) {
-      setError("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
+      messageApi.error("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
       return;
     }
 
     if (!window.google?.accounts?.id || !isGoogleReady) {
-      setError("Google Sign-In chưa sẵn sàng. Vui lòng thử lại sau vài giây.");
+      messageApi.error("Google Sign-In chưa sẵn sàng. Vui lòng thử lại sau vài giây.");
       return;
     }
 
-    setError("");
-    setMessage("");
     setIsLoading(true);
 
     window.google.accounts.id.prompt((notification) => {
@@ -129,59 +124,58 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
           ? notification.getNotDisplayedReason()
           : notification.getSkippedReason();
         setIsLoading(false);
-        setError(`Không thể mở đăng nhập Google. (${reason})`);
+        messageApi.error(`Không thể mở đăng nhập Google. (${reason})`);
       }
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setMessage("");
+  const handleSubmit = async (values: { email: string; password?: string; otp?: string }) => {
     setIsLoading(true);
 
     try {
       if (step === "forgot") {
-        await forgotPassword(email);
-        setMessage("Đã gửi hướng dẫn đặt lại mật khẩu (nếu email tồn tại).");
+        await forgotPassword(values.email);
+        messageApi.success("Đã gửi hướng dẫn đặt lại mật khẩu (nếu email tồn tại).");
         return;
       }
 
       if (step === "otp") {
-        await verifyOtp(email, otp);
+        await verifyOtp(values.email, values.otp || "");
+        messageApi.success("Xác thực OTP thành công.");
         onSuccess?.();
         return;
       }
 
       if (isSignup) {
-        const result = await register(email, password);
+        const result = await register(values.email, values.password || "");
         setStep("otp");
-        setMessage(result.message || "OTP đã được gửi tới email của bạn.");
+        messageApi.success(result.message || "OTP đã được gửi tới email của bạn.");
+        form.setFieldsValue({ email: values.email, otp: "" });
         return;
       }
 
-      await login(email, password);
+      await login(values.email, values.password || "");
+      messageApi.success("Đăng nhập thành công.");
       onSuccess?.();
     } catch (err: unknown) {
-      setError((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể thực hiện yêu cầu. Vui lòng thử lại.");
+      messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể thực hiện yêu cầu. Vui lòng thử lại.");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResendOtp = async () => {
+    const email = form.getFieldValue("email");
     if (!email) {
-      setError("Vui lòng nhập email trước khi gửi lại OTP.");
+      messageApi.error("Vui lòng nhập email trước khi gửi lại OTP.");
       return;
     }
-    setError("");
-    setMessage("");
     setIsLoading(true);
     try {
       await resendOtp(email);
-      setMessage("Đã gửi lại OTP tới email.");
+      messageApi.success("Đã gửi lại OTP tới email.");
     } catch (err: unknown) {
-      setError((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể gửi lại OTP.");
+      messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể gửi lại OTP.");
     } finally {
       setIsLoading(false);
     }
@@ -189,6 +183,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      {contextHolder}
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 p-8">
         <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
@@ -221,51 +216,75 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
 
         {step === "form" && <div className="text-center text-sm text-gray-400 my-4">hoặc</div>}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={step === "otp" || isLoading}
-            className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]"
-          />
+        <Form
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={handleSubmit}
+          className="space-y-1"
+        >
+          <Form.Item
+            label="Email"
+            name="email"
+            validateTrigger="onBlur"
+            rules={[
+              { required: true, message: "Vui lòng nhập email." },
+              { type: "email", message: "Email không hợp lệ." },
+            ]}
+          >
+            <Input
+              size="large"
+              placeholder="Email"
+              disabled={step === "otp" || isLoading}
+            />
+          </Form.Item>
 
           {step === "form" && (
-            <input
-              type="password"
-              placeholder="Mật khẩu"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]"
-            />
+            <Form.Item
+              label="Mật khẩu"
+              name="password"
+              validateTrigger="onBlur"
+              rules={[
+                { required: true, message: "Vui lòng nhập mật khẩu." },
+                ...(isSignup ? [{ min: 6, message: "Mật khẩu phải có ít nhất 6 ký tự." }] : []),
+              ]}
+            >
+              <Input.Password size="large" placeholder="Mật khẩu" />
+            </Form.Item>
           )}
 
           {step === "otp" && (
-            <input
-              type="text"
-              placeholder="Mã OTP"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]"
-            />
+            <Form.Item
+              label="Mã OTP"
+              name="otp"
+              validateTrigger="onBlur"
+              rules={[
+                { required: true, message: "Vui lòng nhập mã OTP." },
+                { len: 6, message: "Mã OTP gồm 6 ký tự." },
+              ]}
+            >
+              <Input size="large" placeholder="Mã OTP" maxLength={6} />
+            </Form.Item>
           )}
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          {message && <p className="text-sm text-green-600">{message}</p>}
-
-          <button className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 text-sm hover:bg-[#35b89f] transition" style={{ fontWeight: 600 }}>
-            {isLoading
-              ? "Đang xử lý..."
-              : step === "otp"
+          <Form.Item className="!mb-0">
+            <Button
+              htmlType="submit"
+              type="primary"
+              loading={isLoading}
+              className="!w-full !h-[42px] !rounded-lg"
+              style={{ backgroundColor: "#3dcbb1", borderColor: "#3dcbb1", fontWeight: 600 }}
+            >
+              {step === "otp"
                 ? "Xác thực OTP"
                 : step === "forgot"
                   ? "Gửi yêu cầu"
                   : mode === "signup"
                     ? "Tạo tài khoản"
                     : "Đăng nhập"}
-          </button>
-        </form>
+            </Button>
+          </Form.Item>
+        </Form>
 
         {step === "otp" && (
           <div className="text-center text-sm mt-4">
@@ -277,7 +296,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
 
         {step === "form" && mode === "login" && (
           <div className="text-center text-sm mt-4 text-gray-500">
-            <button onClick={() => { setStep("forgot"); setError(""); setMessage(""); }} className="text-[#3dcbb1] hover:underline" style={{ fontWeight: 600 }}>
+            <button onClick={() => { setStep("forgot"); }} className="text-[#3dcbb1] hover:underline" style={{ fontWeight: 600 }}>
               Quên mật khẩu?
             </button>
           </div>
@@ -285,7 +304,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
 
         <p className="text-center text-sm mt-4 text-gray-500">
           {step !== "form" ? (
-            <button onClick={() => { setStep("form"); setError(""); setMessage(""); }} className="text-[#3dcbb1] hover:underline" style={{ fontWeight: 600 }}>
+            <button onClick={() => { setStep("form"); }} className="text-[#3dcbb1] hover:underline" style={{ fontWeight: 600 }}>
               Quay lại đăng nhập
             </button>
           ) : (
