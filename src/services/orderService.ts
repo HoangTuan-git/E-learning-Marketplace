@@ -19,10 +19,10 @@ export const orderService = {
   },
 
   getOrders(params: { page?: number; limit?: number } = {}) {
-    return axiosClient.get<PaginatedResponse<Order>>("/api/v1/", { params });
+    return axiosClient.get<PaginatedResponse<Order>>("/api/v1/orders", { params });
   },
 
   getOrderDetail(orderId: string) {
-    return axiosClient.get<Order>(`/api/v1/${orderId}`);
+    return axiosClient.get<Order>(`/api/v1/orders/${orderId}`);
   },
 };

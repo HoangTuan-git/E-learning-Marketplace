@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { BookOpen, Play, User, Wallet, Award, LogOut, ChevronLeft } from "lucide-react";
-import { Link } from "react-router";
+import { BookOpen, User, Wallet, Award, LogOut } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
 import { StudentLearning } from "./student-learning";
 import { StudentPlayer } from "./student-player";
 import { StudentProfile } from "./student-profile";
@@ -10,7 +10,12 @@ import { StudentCertificates } from "./student-certificates";
 type Tab = "learning" | "player" | "profile" | "wallet" | "certificates";
 
 export function StudentDashboard() {
-  const [tab, setTab] = useState<Tab>("learning");
+  const [searchParams] = useSearchParams();
+  const initialCourseId = searchParams.get("courseId");
+  const initialTab: Tab = searchParams.get("tab") === "player" && initialCourseId ? "player" : "learning";
+
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [activeCourseId, setActiveCourseId] = useState<string | null>(initialTab === "player" ? initialCourseId : null);
 
   const navItems: { key: Tab; label: string; icon: typeof User }[] = [
     { key: "learning", label: "Bảng điều khiển", icon: BookOpen },
@@ -19,10 +24,13 @@ export function StudentDashboard() {
     { key: "certificates", label: "Chứng chỉ", icon: Award },
   ];
 
-  const openPlayer = () => setTab("player");
+  const openPlayer = (courseId: string) => {
+    setActiveCourseId(courseId);
+    setTab("player");
+  };
 
-  if (tab === "player") {
-    return <StudentPlayer onBack={() => setTab("learning")} />;
+  if (tab === "player" && activeCourseId) {
+    return <StudentPlayer courseId={activeCourseId} onBack={() => setTab("learning")} />;
   }
 
   return (

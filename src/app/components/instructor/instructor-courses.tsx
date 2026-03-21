@@ -1,153 +1,269 @@
-import { useState } from "react";
-import { Plus, Edit3, Trash2, Clock, CheckCircle, XCircle, FileText, Eye } from "lucide-react";
-import type { Course } from "./instructor-types";
-import { generateId, topicOptions } from "./instructor-types";
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, Plus, Send, Trash2 } from "lucide-react";
+import { courseService } from "../../../services/courseService";
+import { reviewService } from "../../../services/reviewService";
 import { formatPrice } from "../data";
-import { CourseEditor } from "./course-editor";
+import type { Course } from "../../../types";
 
-const sampleCourses: Course[] = [
-  {
-    id: "sample1",
-    title: "Khoá học React từ cơ bản đến nâng cao",
-    slug: "khoa-hoc-react-tu-co-ban-den-nang-cao",
-    description: "Học React từ zero đến hero, bao gồm hooks, context, redux và nhiều hơn nữa.",
-    objectives: ["Hiểu React từ cơ bản", "Xây dựng ứng dụng thực tế"],
-    requirements: ["Biết HTML/CSS/JS"],
-    outcomes: ["Có thể làm Frontend Developer"],
-    topicId: "web",
-    thumbnailUrl: "https://images.unsplash.com/photo-1557324232-b8917d3c3dcb?w=400",
-    basePrice: 899000,
-    salePrice: 599000,
-    sections: [
-      {
-        id: "s1", title: "Giới thiệu React", orderIndex: 0,
-        lessons: [
-          { id: "l1", title: "React là gì?", orderIndex: 0, videoUrl: "", durationSec: 600, isPreview: true, resources: [] },
-          { id: "l2", title: "Cài đặt môi trường", orderIndex: 1, videoUrl: "", durationSec: 900, isPreview: false, resources: [] },
-        ],
-      },
-      {
-        id: "s2", title: "Components & Props", orderIndex: 1,
-        lessons: [
-          { id: "l3", title: "Functional Components", orderIndex: 0, videoUrl: "", durationSec: 1200, isPreview: false, resources: [] },
-        ],
-      },
-    ],
-    status: "approved",
-  },
-];
+interface CourseDraftForm {
+  title: string;
+  description: string;
+  topicId: string;
+  basePrice: number;
+  salePrice: number;
+  thumbnailUrl: string;
+}
+
+const defaultForm: CourseDraftForm = {
+  title: "",
+  description: "",
+  topicId: "web",
+  basePrice: 0,
+  salePrice: 0,
+  thumbnailUrl: "",
+};
 
 export function InstructorCoursesPage() {
-  const [courses, setCourses] = useState<Course[]>(sampleCourses);
-  const [editingCourse, setEditingCourse] = useState<Course | null | "new">(null);
+  const [items, setItems] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState<CourseDraftForm>(defaultForm);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [ratingByCourseId, setRatingByCourseId] = useState<Record<string, string>>({});
 
-  const handleSave = (course: Course) => {
-    setCourses((prev) => {
-      const idx = prev.findIndex((c) => c.id === course.id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = course;
-        return updated;
-      }
-      return [...prev, course];
-    });
-    setEditingCourse(null);
+  const loadCourses = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await courseService.getMyCourses({ page: 1, limit: 100 });
+      const courses = data.items || [];
+      setItems(courses);
+
+      const statsEntries = await Promise.all(
+        courses.map(async (course) => {
+          try {
+            const stats = await reviewService.getReviewStats(course.courseId);
+            return [course.courseId, `${stats.ratingAvg.toFixed(1)} (${stats.ratingCount})`] as const;
+          } catch {
+            return [course.courseId, "N/A"] as const;
+          }
+        }),
+      );
+
+      setRatingByCourseId(Object.fromEntries(statsEntries));
+    } catch {
+      setError("Khong the tai danh sach khoa hoc giang vien.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setCourses((prev) => prev.filter((c) => c.id !== id));
-  };
+  useEffect(() => {
+    void loadCourses();
+  }, []);
 
-  const statusBadge = (status: Course["status"]) => {
-    const map = {
-      draft: { label: "Nháp", cls: "bg-gray-100 text-gray-600", icon: FileText },
-      pending: { label: "Chờ duyệt", cls: "bg-yellow-100 text-yellow-700", icon: Clock },
-      approved: { label: "Đã duyệt", cls: "bg-green-100 text-green-700", icon: CheckCircle },
-      rejected: { label: "Từ chối", cls: "bg-red-100 text-red-700", icon: XCircle },
+  const stats = useMemo(() => {
+    return {
+      total: items.length,
+      published: items.filter((item) => item.status === "PUBLISHED").length,
+      submitted: items.filter((item) => item.status === "SUBMITTED").length,
+      draft: items.filter((item) => item.status === "DRAFT" || item.status === "NEEDS_FIXES").length,
     };
-    const s = map[status];
-    return (
-      <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full ${s.cls}`}>
-        <s.icon size={12} /> {s.label}
-      </span>
-    );
+  }, [items]);
+
+  const createCourse = async () => {
+    if (!form.title.trim()) {
+      return;
+    }
+
+    try {
+      setCreating(true);
+      await courseService.createCourse({
+        title: form.title.trim(),
+        description: form.description,
+        topicId: form.topicId,
+        basePrice: Number(form.basePrice) || 0,
+        salePrice: Number(form.salePrice) || 0,
+        thumbnailUrl: form.thumbnailUrl,
+      });
+      setForm(defaultForm);
+      setShowCreate(false);
+      await loadCourses();
+    } finally {
+      setCreating(false);
+    }
   };
 
-  if (editingCourse) {
-    return (
-      <CourseEditor
-        course={editingCourse === "new" ? undefined : editingCourse}
-        onSave={handleSave}
-        onBack={() => setEditingCourse(null)}
-      />
-    );
-  }
+  const removeCourse = async (courseId: string) => {
+    try {
+      setActingId(courseId);
+      await courseService.deleteCourse(courseId);
+      await loadCourses();
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const submitCourse = async (courseId: string) => {
+    try {
+      setActingId(courseId);
+      await courseService.submitCourse(courseId);
+      await loadCourses();
+    } finally {
+      setActingId(null);
+    }
+  };
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl" style={{ fontWeight: 700 }}>Khoá học của tôi</h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl" style={{ fontWeight: 700 }}>Khoa hoc cua toi</h1>
         <button
-          onClick={() => setEditingCourse("new")}
-          className="flex items-center gap-1.5 bg-[#3dcbb1] text-white px-5 py-2.5 rounded-lg text-sm hover:bg-[#35b89f] transition"
+          onClick={() => setShowCreate((prev) => !prev)}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#3dcbb1] px-4 py-2.5 text-sm text-white hover:bg-[#35b89f]"
           style={{ fontWeight: 600 }}
         >
-          <Plus size={16} /> Tạo khoá học mới
+          <Plus size={15} /> Tao khoa hoc
         </button>
       </div>
 
-      {courses.length === 0 ? (
-        <div className="text-center py-20 border-2 border-dashed rounded-xl text-gray-400">
-          <FileText size={48} className="mx-auto mb-3 opacity-50" />
-          <p>Bạn chưa có khoá học nào.</p>
-          <button onClick={() => setEditingCourse("new")} className="text-[#3dcbb1] hover:underline text-sm mt-2" style={{ fontWeight: 600 }}>
-            Tạo khoá học đầu tiên
-          </button>
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Card label="Tong" value={stats.total} />
+        <Card label="Published" value={stats.published} />
+        <Card label="Submitted" value={stats.submitted} />
+        <Card label="Draft/Need fixes" value={stats.draft} />
+      </div>
+
+      {showCreate ? (
+        <div className="mb-6 rounded-xl border bg-white p-4">
+          <p className="mb-3 text-sm" style={{ fontWeight: 700 }}>Tao khoa hoc moi</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <input
+              value={form.title}
+              onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+              placeholder="Ten khoa hoc"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
+            <input
+              value={form.topicId}
+              onChange={(e) => setForm((prev) => ({ ...prev, topicId: e.target.value }))}
+              placeholder="Topic id"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
+            <input
+              type="number"
+              value={form.basePrice}
+              onChange={(e) => setForm((prev) => ({ ...prev, basePrice: Number(e.target.value) }))}
+              placeholder="Gia goc"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
+            <input
+              type="number"
+              value={form.salePrice}
+              onChange={(e) => setForm((prev) => ({ ...prev, salePrice: Number(e.target.value) }))}
+              placeholder="Gia khuyen mai"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
+            <input
+              value={form.thumbnailUrl}
+              onChange={(e) => setForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))}
+              placeholder="Thumbnail URL"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30 md:col-span-2"
+            />
+            <textarea
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+              placeholder="Mo ta"
+              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30 md:col-span-2"
+            />
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button onClick={() => setShowCreate(false)} className="rounded-lg border px-4 py-2 text-sm text-gray-600">Huy</button>
+            <button
+              onClick={() => {
+                void createCourse();
+              }}
+              disabled={creating}
+              className="rounded-lg bg-[#3dcbb1] px-4 py-2 text-sm text-white hover:bg-[#35b89f] disabled:opacity-50"
+              style={{ fontWeight: 600 }}
+            >
+              {creating ? "Dang tao..." : "Tao"}
+            </button>
+          </div>
         </div>
+      ) : null}
+
+      {loading ? (
+        <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
+          <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
+          Dang tai khoa hoc...
+        </div>
+      ) : error ? (
+        <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error}</div>
+      ) : items.length === 0 ? (
+        <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">Chua co khoa hoc nao.</div>
       ) : (
-        <div className="space-y-4">
-          {courses.map((course) => {
-            const totalLessons = course.sections.reduce((a, s) => a + s.lessons.length, 0);
-            const topic = topicOptions.find((t) => t.value === course.topicId);
+        <div className="space-y-3">
+          {items.map((course) => {
+            const canSubmit = course.status === "DRAFT" || course.status === "NEEDS_FIXES";
+            const canDelete = course.status === "DRAFT" || course.status === "NEEDS_FIXES";
+            const isActing = actingId === course.courseId;
+
             return (
-              <div key={course.id} className="flex gap-4 border rounded-xl p-4 bg-white hover:shadow-sm transition">
-                {course.thumbnailUrl ? (
-                  <img src={course.thumbnailUrl} alt="" className="w-40 h-24 object-cover rounded-lg shrink-0 hidden sm:block" />
-                ) : (
-                  <div className="w-40 h-24 bg-gray-100 rounded-lg shrink-0 hidden sm:flex items-center justify-center text-gray-300">
-                    <FileText size={24} />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm mb-1 truncate" style={{ fontWeight: 600 }}>{course.title}</h3>
-                      <p className="text-xs text-gray-400 mb-2">{topic?.label} · {course.sections.length} chương · {totalLessons} bài học</p>
+              <div key={course.courseId} className="rounded-xl border bg-white p-4">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm" style={{ fontWeight: 700 }}>{course.title}</p>
+                    <p className="mt-1 text-xs text-gray-500">Status: {course.status || "N/A"}</p>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
+                      <span>Gia: {formatPrice(course.salePrice || course.basePrice || 0)}</span>
+                      <span>Danh gia: {ratingByCourseId[course.courseId] || "N/A"}</span>
+                      <span>{course.totalSections || 0} chuong</span>
+                      <span>{course.totalLessons || 0} bai</span>
                     </div>
-                    {statusBadge(course.status)}
                   </div>
-                  <div className="flex items-center gap-2">
-                    {course.salePrice > 0 && <span className="text-sm" style={{ fontWeight: 700 }}>{formatPrice(course.salePrice)}</span>}
-                    {course.basePrice > 0 && (
-                      <span className={`text-xs ${course.salePrice ? "line-through text-gray-400" : ""}`} style={!course.salePrice ? { fontWeight: 700 } : {}}>
-                        {formatPrice(course.basePrice)}
-                      </span>
-                    )}
+
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      onClick={() => {
+                        void submitCourse(course.courseId);
+                      }}
+                      disabled={!canSubmit || isActing}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-xs text-blue-700 disabled:opacity-40"
+                      style={{ fontWeight: 600 }}
+                    >
+                      <Send size={13} /> Submit
+                    </button>
+                    <button
+                      onClick={() => {
+                        void removeCourse(course.courseId);
+                      }}
+                      disabled={!canDelete || isActing}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"
+                      style={{ fontWeight: 600 }}
+                    >
+                      <Trash2 size={13} /> Xoa
+                    </button>
                   </div>
-                </div>
-                <div className="flex flex-col gap-2 shrink-0">
-                  <button onClick={() => setEditingCourse(course)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-[#3dcbb1] px-3 py-1.5 border rounded-lg">
-                    <Edit3 size={13} /> Sửa
-                  </button>
-                  <button onClick={() => handleDelete(course.id)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 border rounded-lg">
-                    <Trash2 size={13} /> Xoá
-                  </button>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function Card({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border bg-white p-4">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="mt-1 text-xl" style={{ fontWeight: 700 }}>{value}</p>
     </div>
   );
 }

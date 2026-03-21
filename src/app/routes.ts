@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { createBrowserRouter } from "react-router";
 import { Layout } from "./components/layout";
 import { LandingPage } from "./components/landing-page";
@@ -8,9 +9,72 @@ import { CheckoutPage } from "./components/checkout-page";
 import { ProfilePage } from "./components/profile-page";
 import { BecomeInstructorPage } from "./components/become-instructor";
 import { MyCoursesPage } from "./components/my-courses-page";
+import { PaymentSuccessPage } from "./components/payment-success-page";
+import { PaymentCancelPage } from "./components/payment-cancel-page";
 import { StudentDashboard } from "./components/student/student-dashboard";
 import { InstructorDashboard } from "./components/instructor/instructor-dashboard";
 import { AdminDashboard } from "./components/admin/admin-dashboard";
+import { RequireAuth, RequireRole } from "./components/route-guards";
+
+function ProtectedStudentDashboard() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["STUDENT"] },
+    createElement(StudentDashboard),
+  );
+}
+
+function ProtectedInstructorDashboard() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["INSTRUCTOR"] },
+    createElement(InstructorDashboard),
+  );
+}
+
+function ProtectedAdminDashboard() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["ADMIN"] },
+    createElement(AdminDashboard),
+  );
+}
+
+function ProtectedCartPage() {
+  return createElement(RequireAuth, null, createElement(CartPage));
+}
+
+function ProtectedCheckoutPage() {
+  return createElement(RequireAuth, null, createElement(CheckoutPage));
+}
+
+function ProtectedProfilePage() {
+  return createElement(RequireAuth, null, createElement(ProfilePage));
+}
+
+function ProtectedMyCoursesPage() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["STUDENT"] },
+    createElement(MyCoursesPage),
+  );
+}
+
+function ProtectedBecomeInstructorPage() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["STUDENT"] },
+    createElement(BecomeInstructorPage),
+  );
+}
+
+function ProtectedPaymentSuccessPage() {
+  return createElement(RequireAuth, null, createElement(PaymentSuccessPage));
+}
+
+function ProtectedPaymentCancelPage() {
+  return createElement(RequireAuth, null, createElement(PaymentCancelPage));
+}
 
 export const router = createBrowserRouter([
   {
@@ -20,17 +84,19 @@ export const router = createBrowserRouter([
       { index: true, Component: LandingPage },
       { path: "search", Component: SearchPage },
       { path: "course/:id", Component: CourseDetail },
-      { path: "cart", Component: CartPage },
-      { path: "checkout", Component: CheckoutPage },
-      { path: "profile", Component: ProfilePage },
-      { path: "my-courses", Component: MyCoursesPage },
-      { path: "student/*", Component: StudentDashboard },
-      { path: "become-instructor", Component: BecomeInstructorPage },
-      { path: "instructor/*", Component: InstructorDashboard },
+      { path: "cart", Component: ProtectedCartPage },
+      { path: "checkout", Component: ProtectedCheckoutPage },
+      { path: "profile", Component: ProtectedProfilePage },
+      { path: "my-courses", Component: ProtectedMyCoursesPage },
+      { path: "payment/success", Component: ProtectedPaymentSuccessPage },
+      { path: "payment/cancel", Component: ProtectedPaymentCancelPage },
+      { path: "student/*", Component: ProtectedStudentDashboard },
+      { path: "become-instructor", Component: ProtectedBecomeInstructorPage },
+      { path: "instructor/*", Component: ProtectedInstructorDashboard },
     ],
   },
   {
     path: "/admin/*",
-    Component: AdminDashboard,
+    Component: ProtectedAdminDashboard,
   },
 ]);

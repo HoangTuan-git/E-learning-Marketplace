@@ -4,6 +4,7 @@ import { BookOpen, Clock, Play, ShoppingCart, Star } from "lucide-react";
 import { useLayoutContext } from "./layout";
 import { courses, formatPrice } from "./data";
 import { courseService } from "../../services/courseService";
+import { learningService } from "../../services/learningService";
 import { orderService } from "../../services/orderService";
 import { reviewService } from "../../services/reviewService";
 import { userService } from "../../services/userService";
@@ -52,6 +53,8 @@ export function CourseDetail() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [checkingEnrollment, setCheckingEnrollment] = useState(false);
 
   useEffect(() => {
     const loadCourseData = async () => {
@@ -139,6 +142,28 @@ export function CourseDetail() {
     loadCourseData();
   }, [id]);
 
+  useEffect(() => {
+    const checkEnrollment = async () => {
+      if (!course || !isLoggedIn) {
+        setIsEnrolled(false);
+        setCheckingEnrollment(false);
+        return;
+      }
+
+      try {
+        setCheckingEnrollment(true);
+        await learningService.getEnrollment(course.id);
+        setIsEnrolled(true);
+      } catch {
+        setIsEnrolled(false);
+      } finally {
+        setCheckingEnrollment(false);
+      }
+    };
+
+    void checkEnrollment();
+  }, [course, isLoggedIn]);
+
   const chapterSummary = useMemo(() => {
     if (!course) {
       return { sections: 0, lessons: 0 };
@@ -168,6 +193,13 @@ export function CourseDetail() {
   const handleBuyNow = async () => {
     await handleAddToCart();
     navigate("/checkout");
+  };
+
+  const handleContinueLearning = () => {
+    if (!course) {
+      return;
+    }
+    navigate(`/student?tab=player&courseId=${course.id}`);
   };
 
   const handleSubmitReview = async () => {
@@ -305,12 +337,24 @@ export function CourseDetail() {
               <span className="text-2xl" style={{ fontWeight: 700 }}>{formatPrice(course.price)}</span>
               <span className="text-sm text-gray-400 line-through">{formatPrice(course.originalPrice)}</span>
             </div>
-            <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-[#3dcbb1] rounded-lg py-2.5 mb-3 text-sm flex items-center justify-center gap-2 hover:bg-[#3dcbb1]/5" style={{ fontWeight: 600 }}>
-              <ShoppingCart size={16} /> Them vao gio hang
-            </button>
-            <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
-              Mua ngay
-            </button>
+            {checkingEnrollment ? (
+              <button disabled className="w-full bg-gray-100 text-gray-500 rounded-lg py-2.5 mb-4 text-sm" style={{ fontWeight: 600 }}>
+                Dang kiem tra ghi danh...
+              </button>
+            ) : isEnrolled ? (
+              <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
+                Tiep tuc hoc
+              </button>
+            ) : (
+              <>
+                <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-[#3dcbb1] rounded-lg py-2.5 mb-3 text-sm flex items-center justify-center gap-2 hover:bg-[#3dcbb1]/5" style={{ fontWeight: 600 }}>
+                  <ShoppingCart size={16} /> Them vao gio hang
+                </button>
+                <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
+                  Mua ngay
+                </button>
+              </>
+            )}
             <div className="space-y-2 text-sm text-gray-600">
               <div className="flex items-center gap-2"><Clock size={14} /> {course.duration} noi dung</div>
               <div className="flex items-center gap-2"><BookOpen size={14} /> {chapterSummary.sections} chuong • {chapterSummary.lessons} bai hoc</div>

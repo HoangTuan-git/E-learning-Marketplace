@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { CreditCard, Building, Smartphone, CheckCircle, Tag, X, Loader2 } from "lucide-react";
+import { CreditCard, Building, Smartphone, Tag, X, Loader2 } from "lucide-react";
 import { useLayoutContext } from "./layout";
 import { useNavigate } from "react-router";
 import { formatPrice } from "./data";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";
-
-// Mock available coupons (in real app these would come from the backend)
-const MOCK_COUPONS: Record<string, { discountType: "percent" | "fixed"; discountValue: number; expiresAt: string; maxUsage: number }> = {
-  SALE50: { discountType: "percent", discountValue: 50, expiresAt: "", maxUsage: 0 },
-  NEWUSER: { discountType: "fixed", discountValue: 100000, expiresAt: "2026-12-31", maxUsage: 100 },
-  LEARN20: { discountType: "percent", discountValue: 20, expiresAt: "2026-06-30", maxUsage: 50 },
-  FLAT200K: { discountType: "fixed", discountValue: 200000, expiresAt: "", maxUsage: 0 },
-};
 
 interface AppliedCoupon {
   code: string;
@@ -30,7 +22,6 @@ export function CheckoutPage() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [error, setError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("card");
-  const [completed, setCompleted] = useState(false);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
@@ -82,45 +73,16 @@ export function CheckoutPage() {
     setCouponError("");
     setCouponLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      const coupon = MOCK_COUPONS[code];
-      if (!coupon) {
-        setCouponError("Mã giảm giá không hợp lệ hoặc đã hết hạn");
-        setCouponLoading(false);
-        return;
-      }
-      if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
-        setCouponError("Mã giảm giá đã hết hạn");
-        setCouponLoading(false);
-        return;
-      }
-
-      const savedAmount = coupon.discountType === "percent"
-        ? Math.round(subtotal * coupon.discountValue / 100)
-        : Math.min(coupon.discountValue, subtotal);
-
-      setAppliedCoupon({ code, discountType: coupon.discountType, discountValue: coupon.discountValue, savedAmount });
-      setCouponInput("");
-      setCouponLoading(false);
-    }, 800);
+    // Coupon is validated by checkout API. Frontend keeps a temporary tag only.
+    setAppliedCoupon({ code, discountType: "fixed", discountValue: 0, savedAmount: 0 });
+    setCouponInput("");
+    setCouponLoading(false);
   };
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
     setCouponError("");
   };
-
-  if (completed) {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <CheckCircle size={64} className="text-[#3dcbb1] mx-auto mb-4" />
-        <h1 className="text-2xl mb-2" style={{ fontWeight: 700 }}>Thanh toán thành công!</h1>
-        <p className="text-gray-500 mb-6">Cảm ơn bạn đã mua khoá học. Bạn có thể bắt đầu học ngay.</p>
-        <button onClick={() => navigate("/")} className="bg-[#3dcbb1] text-white px-6 py-2 rounded-lg text-sm">Về trang chủ</button>
-      </div>
-    );
-  }
 
   if (!loading && items.length === 0) {
     return (
@@ -233,7 +195,6 @@ export function CheckoutPage() {
                   {couponError && (
                     <p className="text-xs text-red-500 mt-1.5">{couponError}</p>
                   )}
-                  <p className="text-[11px] text-gray-400 mt-1.5">Thử: SALE50, NEWUSER, LEARN20, FLAT200K</p>
                 </div>
               )}
             </div>
@@ -279,7 +240,7 @@ export function CheckoutPage() {
                     return;
                   }
 
-                  setCompleted(true);
+                  navigate(`/payment/success?paymentIntentId=${encodeURIComponent(result.paymentIntentId)}`);
                 } catch {
                   setError("Thanh toan that bai. Vui long thu lai.");
                 } finally {

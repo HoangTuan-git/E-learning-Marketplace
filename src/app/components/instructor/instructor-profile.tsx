@@ -1,96 +1,127 @@
-import { useState } from "react";
-import { Save, Camera } from "lucide-react";
-import type { InstructorProfile as ProfileType } from "./instructor-types";
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { userService } from "../../../services/userService";
+import type { User } from "../../../types";
 
 export function InstructorProfilePage() {
-  const [profile, setProfile] = useState<ProfileType>({
-    fullName: "Jonathan Doe",
-    dob: "1990-05-15",
-    shortBio: "Chuyên gia lập trình web với hơn 8 năm kinh nghiệm trong ngành công nghệ.",
-    experience: "8 năm kinh nghiệm làm việc tại các công ty công nghệ hàng đầu.",
-    expertise: "React, TypeScript, Node.js, UI/UX Design",
-    education: "university",
-    portfolioUrl: "https://linkedin.com/in/jonathandoe",
-    certificates: "AWS Certified Developer\nGoogle Cloud Professional",
-    avatarUrl: "https://i.pravatar.cc/150?img=12",
-  });
-  const [saved, setSaved] = useState(false);
+  const [profile, setProfile] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const update = (key: keyof ProfileType, val: string) => {
-    setProfile((p) => ({ ...p, [key]: val }));
-    setSaved(false);
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        const data = await userService.getInstructorProfile();
+        setProfile(data);
+      } catch {
+        setError("Khong the tai ho so giang vien.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void loadProfile();
+  }, []);
+
+  const updateField = (field: keyof User, value: string) => {
+    setProfile((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  const handleSave = async () => {
+    if (!profile) {
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+      const updated = await userService.updateInstructorProfile({
+        displayName: profile.displayName,
+        bio: profile.bio,
+        avatarUrl: profile.avatarUrl,
+      });
+      setProfile(updated);
+    } catch {
+      setError("Khong the cap nhat ho so giang vien.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const inputCls = "w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]";
+  if (loading) {
+    return (
+      <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
+        <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
+        Dang tai ho so giang vien...
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error || "Khong co du lieu"}</div>;
+  }
 
   return (
     <div>
-      <h1 className="text-2xl mb-6" style={{ fontWeight: 700 }}>Hồ sơ giảng viên</h1>
+      <h1 className="mb-6 text-2xl" style={{ fontWeight: 700 }}>Ho so giang vien</h1>
 
-      <div className="bg-white rounded-xl border p-6 max-w-3xl">
-        {/* Avatar */}
-        <div className="flex items-center gap-4 mb-6">
-          <div className="relative">
-            <img src={profile.avatarUrl} alt="avatar" className="w-20 h-20 rounded-full object-cover" />
-            <button className="absolute bottom-0 right-0 w-7 h-7 bg-[#3dcbb1] rounded-full flex items-center justify-center text-white">
-              <Camera size={14} />
-            </button>
-          </div>
+      <div className="max-w-3xl rounded-xl border bg-white p-6">
+        <div className="mb-6 flex items-center gap-4 border-b pb-6">
+          <img
+            src={profile.avatarUrl || "https://i.pravatar.cc/150?img=12"}
+            alt="avatar"
+            className="h-20 w-20 rounded-full object-cover"
+          />
           <div>
-            <p style={{ fontWeight: 600 }}>{profile.fullName}</p>
-            <p className="text-sm text-gray-500">Giảng viên</p>
+            <p style={{ fontWeight: 700 }}>{profile.displayName || profile.fullName || "Instructor"}</p>
+            <p className="text-sm text-gray-500">{profile.email || ""}</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-4">
           <div>
-            <label className="text-xs text-gray-500 block mb-1">Họ và tên</label>
-            <input value={profile.fullName} onChange={(e) => update("fullName", e.target.value)} className={inputCls} />
-          </div>
-          <div>
-            <label className="text-xs text-gray-500 block mb-1">Ngày sinh</label>
-            <input type="date" value={profile.dob} onChange={(e) => update("dob", e.target.value)} className={inputCls} />
-          </div>
-          <div className="md:col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Giới thiệu ngắn</label>
-            <textarea value={profile.shortBio} onChange={(e) => update("shortBio", e.target.value)} rows={2} className={`${inputCls} resize-none`} />
-          </div>
-          <div className="md:col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Kinh nghiệm</label>
-            <textarea value={profile.experience} onChange={(e) => update("experience", e.target.value)} rows={2} className={`${inputCls} resize-none`} />
+            <label className="mb-1 block text-xs text-gray-500">Ten hien thi</label>
+            <input
+              value={profile.displayName || ""}
+              onChange={(e) => updateField("displayName", e.target.value)}
+              className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
           </div>
           <div>
-            <label className="text-xs text-gray-500 block mb-1">Chuyên môn</label>
-            <input value={profile.expertise} onChange={(e) => update("expertise", e.target.value)} className={inputCls} />
+            <label className="mb-1 block text-xs text-gray-500">Avatar URL</label>
+            <input
+              value={profile.avatarUrl || ""}
+              onChange={(e) => updateField("avatarUrl", e.target.value)}
+              className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
           </div>
           <div>
-            <label className="text-xs text-gray-500 block mb-1">Trình độ học vấn</label>
-            <select value={profile.education} onChange={(e) => update("education", e.target.value)} className={inputCls}>
-              <option value="college">Cao đẳng</option>
-              <option value="university">Đại học</option>
-              <option value="postgrad">Cao học</option>
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Portfolio / LinkedIn</label>
-            <input value={profile.portfolioUrl} onChange={(e) => update("portfolioUrl", e.target.value)} className={inputCls} />
-          </div>
-          <div className="md:col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Chứng chỉ (mỗi dòng 1 chứng chỉ)</label>
-            <textarea value={profile.certificates} onChange={(e) => update("certificates", e.target.value)} rows={3} className={`${inputCls} resize-none`} />
+            <label className="mb-1 block text-xs text-gray-500">Bio</label>
+            <textarea
+              rows={4}
+              value={profile.bio || ""}
+              onChange={(e) => updateField("bio", e.target.value)}
+              className="w-full resize-none rounded-lg border px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
+            />
           </div>
         </div>
 
-        <div className="mt-6 flex items-center gap-3">
-          <button onClick={handleSave} className="flex items-center gap-2 bg-[#3dcbb1] text-white px-6 py-2.5 rounded-lg text-sm hover:bg-[#35b89f] transition" style={{ fontWeight: 600 }}>
-            <Save size={16} /> Lưu thay đổi
+        {error ? <p className="mt-4 text-sm text-amber-600">{error}</p> : null}
+
+        <div className="mt-6 flex justify-end">
+          <button
+            onClick={() => {
+              void handleSave();
+            }}
+            disabled={saving}
+            className="rounded-lg bg-[#3dcbb1] px-6 py-2.5 text-sm text-white hover:bg-[#35b89f] disabled:opacity-50"
+            style={{ fontWeight: 600 }}
+          >
+            {saving ? "Dang luu..." : "Luu thay doi"}
           </button>
-          {saved && <span className="text-sm text-green-600">Đã lưu thành công!</span>}
         </div>
       </div>
     </div>

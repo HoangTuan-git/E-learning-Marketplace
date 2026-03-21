@@ -407,7 +407,7 @@ Auth: Không cần
 
 #### Xem giỏ hàng
 ```
-GET /api/v1/orders/cart
+GET /api/v1/cart
 Auth: ✅ Bearer Token
 ```
 **Response** `data`:
@@ -431,7 +431,7 @@ Auth: ✅ Bearer Token
 
 #### Thêm vào giỏ hàng
 ```
-POST /api/v1/orders/cart
+POST /api/v1/cart
 Auth: ✅ Bearer Token
 ```
 **Request body**:
@@ -441,7 +441,7 @@ Auth: ✅ Bearer Token
 
 #### Xóa khỏi giỏ hàng
 ```
-DELETE /api/v1/orders/cart/:courseId
+DELETE /api/v1/cart/:courseId
 Auth: ✅ Bearer Token
 ```
 
@@ -449,7 +449,7 @@ Auth: ✅ Bearer Token
 **Page**: `src/pages/Checkout/Checkout.jsx`
 
 ```
-POST /api/v1/orders/checkout
+POST /api/v1/checkout
 Auth: ✅ Bearer Token
 ```
 **Request body**:
@@ -520,7 +520,7 @@ Auth: ✅ Bearer Token
 
 ### 4.4. Lịch sử đơn hàng
 ```
-GET /api/v1/orders/orders?page=1&limit=20
+GET /api/v1/orders?page=1&limit=20
 Auth: ✅ Bearer Token
 ```
 **Response** `data`:
@@ -548,7 +548,7 @@ Auth: ✅ Bearer Token
 
 #### Chi tiết đơn hàng
 ```
-GET /api/v1/orders/orders/:orderId
+GET /api/v1/orders/:orderId
 Auth: ✅ Bearer Token
 ```
 

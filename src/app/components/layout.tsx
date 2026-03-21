@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Navbar } from "./navbar";
 import { Footer } from "./footer";
 import { AuthModal } from "./auth-modal";
-import { AuthProvider, useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 import { orderService } from "../../services/orderService";
 import { notificationService } from "../../services/notificationService";
 import type { User } from "../../types";
@@ -81,9 +81,5 @@ function LayoutShell() {
 }
 
 export function Layout() {
-  return (
-    <AuthProvider>
-      <LayoutShell />
-    </AuthProvider>
-  );
+  return <LayoutShell />;
 }
