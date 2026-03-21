@@ -169,11 +169,11 @@ export function SearchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {loading
               ? Array.from({ length: 6 }).map((_, idx) => (
-                  <div key={idx} className="rounded-lg border h-[260px] animate-pulse bg-gray-100" />
-                ))
+                <div key={idx} className="rounded-lg border h-[260px] animate-pulse bg-gray-100" />
+              ))
               : filteredCourses.map((c) => (
-                  <CourseCard key={c.id} course={c} />
-                ))}
+                <CourseCard key={c.id} course={c} />
+              ))}
           </div>
           {!loading && filteredCourses.length === 0 && (
             <p className="text-center text-gray-400 py-16">Không tìm thấy khoá học nào.</p>

@@ -779,9 +779,8 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
           <div key={s.key} className="flex items-center gap-2">
             <button
               onClick={() => setStep(s.key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm transition ${
-                step === s.key ? "bg-[#3dcbb1] text-white" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm transition ${step === s.key ? "bg-[#3dcbb1] text-white" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                }`}
               style={{ fontWeight: step === s.key ? 600 : 400 }}
             >
               <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs">{i + 1}</span>
