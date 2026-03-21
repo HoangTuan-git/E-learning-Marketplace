@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CreditCard, Building, Smartphone, Tag, X, Loader2 } from "lucide-react";
 import { useLayoutContext } from "./layout";
 import { useNavigate } from "react-router";
-import { formatPrice } from "../../utils/price";
+import { formatPrice, parsePrice } from "../../utils/price";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";
 
@@ -48,8 +48,8 @@ export function CheckoutPage() {
     loadCart();
   }, [isLoggedIn]);
 
-  const subtotal = useMemo(() => items.reduce((s, c) => s + c.priceSnapshot, 0), [items]);
-  const discount = appliedCoupon?.savedAmount || 0;
+  const subtotal = useMemo(() => items.reduce((s, c) => s + parsePrice(c.priceSnapshot), 0), [items]);
+  const discount = parsePrice(appliedCoupon?.savedAmount || 0);
   const total = Math.max(0, subtotal - discount);
 
   // Redirect if not logged in

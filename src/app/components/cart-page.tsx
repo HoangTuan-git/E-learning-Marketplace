@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Trash2, ShoppingCart } from "lucide-react";
-import { formatPrice } from "../../utils/price";
+import { formatPrice, parsePrice } from "../../utils/price";
 import { useLayoutContext } from "./layout";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";
@@ -13,7 +13,7 @@ export function CartPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const total = cartItems.reduce((sum, c) => sum + c.priceSnapshot, 0);
+  const total = cartItems.reduce((sum, c) => sum + parsePrice(c.priceSnapshot), 0);
 
   useEffect(() => {
     const loadCart = async () => {
