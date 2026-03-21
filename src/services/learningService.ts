@@ -1,5 +1,5 @@
 import axiosClient from "./axiosClient";
-import type { Enrollment, LessonProgress, PaginatedResponse } from "../types";
+import type { CourseDetailResponse, Enrollment, LessonProgress, PaginatedResponse } from "../types";
 
 export const learningService = {
   getMyCourses(params: { page?: number; limit?: number } = {}) {
@@ -8,6 +8,10 @@ export const learningService = {
 
   getEnrollment(courseId: string) {
     return axiosClient.get<Enrollment>(`/api/v1/learning/enrollments/${courseId}`);
+  },
+
+  getPlayerDetail(courseId: string) {
+    return axiosClient.get<CourseDetailResponse>(`/api/v1/learning/${courseId}/player-detail`);
   },
 
   getProgress(courseId: string) {
