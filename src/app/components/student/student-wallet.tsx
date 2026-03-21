@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import { walletService } from "../../../services/walletService";
 import { orderService } from "../../../services/orderService";
-import { formatPrice } from "../../../utils/price";
+import { formatPrice, parsePrice } from "../../../utils/price";
 import type { Order, Transaction } from "../../../types";
 
 export function StudentWallet() {
@@ -38,12 +38,12 @@ export function StudentWallet() {
   }, []);
 
   const totalSpent = useMemo(
-    () => orders.filter((item) => item.status === "PAID").reduce((sum, item) => sum + (item.total || 0), 0),
+    () => orders.filter((item) => item.status === "PAID").reduce((sum, item) => sum + parsePrice(item.total), 0),
     [orders],
   );
 
   const totalDiscount = useMemo(
-    () => orders.reduce((sum, item) => sum + (item.discountAmount || 0), 0),
+    () => orders.reduce((sum, item) => sum + parsePrice(item.discountAmount), 0),
     [orders],
   );
 
