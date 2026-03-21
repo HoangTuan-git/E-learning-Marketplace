@@ -3,6 +3,9 @@ import { ShoppingCart, Search, Bell, ChevronDown, Menu, X } from "lucide-react";
 import { useState } from "react";
 import defaultAvatar from "../../assets/default_avatar.jfif";
 import type { User } from "../../types";
+import { useEffect, useRef, useState } from "react";
+import { notificationService } from "../../services/notificationService";
+import type { Notification, User } from "../../types";
 
 interface NavbarProps {
   onLoginClick?: () => void;
@@ -37,11 +40,49 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
   const [showMenu, setShowMenu] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
+  const [localUnreadCount, setLocalUnreadCount] = useState(unreadCount);
+  const notificationPanelRef = useRef<HTMLDivElement | null>(null);
 
   const displayName = getDisplayName(user);
   const displayEmail = user?.email || "";
   const avatarUrl = user?.avatarUrl;
   const hasInstructorRole = (user?.roles ?? []).some((role) => String(role).toUpperCase() === "INSTRUCTOR");
+
+  useEffect(() => {
+    setLocalUnreadCount(unreadCount);
+  }, [unreadCount]);
+
+  useEffect(() => {
+    if (!showNotifications) {
+      return;
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (!notificationPanelRef.current) {
+        return;
+      }
+      if (!notificationPanelRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowNotifications(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showNotifications]);
 
   const handleLogout = async () => {
     if (!onLogout) {
@@ -60,6 +101,69 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
     e.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
+    }
+  };
+
+  const formatNotificationTime = (value?: string) => {
+    if (!value) {
+      return "Vua xong";
+    }
+    const dt = new Date(value);
+    if (Number.isNaN(dt.getTime())) {
+      return "Vua xong";
+    }
+    return dt.toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const loadNotifications = async () => {
+    try {
+      setNotificationLoading(true);
+      setNotificationError("");
+      const response = await notificationService.getNotifications({ page: 1, limit: 8 });
+      setNotifications(response.items || []);
+    } catch {
+      setNotificationError("Khong the tai thong bao.");
+    } finally {
+      setNotificationLoading(false);
+    }
+  };
+
+  const toggleNotifications = async () => {
+    if (showNotifications) {
+      setShowNotifications(false);
+      return;
+    }
+    setShowNotifications(true);
+    await loadNotifications();
+  };
+
+  const handleMarkNotificationRead = async (notificationId: string, alreadyRead: boolean) => {
+    if (alreadyRead) {
+      return;
+    }
+    try {
+      await notificationService.markAsRead(notificationId);
+      setNotifications((prev) => prev.map((item) => (
+        item._id === notificationId ? { ...item, read: true } : item
+      )));
+      setLocalUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch {
+      // Keep UI responsive even if mark-read fails.
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+      setLocalUnreadCount(0);
+    } catch {
+      // No-op: user can retry.
     }
   };
 
@@ -109,14 +213,57 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
 
           {isLoggedIn ? (
             <>
-              <button className="relative">
-                <Bell size={22} />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
+              <div className="relative" ref={notificationPanelRef}>
+                <button className="relative" onClick={() => { void toggleNotifications(); }} aria-label="Thong bao">
+                  <Bell size={22} />
+                  {localUnreadCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
+                      {localUnreadCount > 99 ? "99+" : localUnreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <div className="absolute right-0 top-12 w-80 rounded-lg border bg-white shadow-xl z-50 overflow-hidden">
+                    <div className="flex items-center justify-between border-b px-3 py-2">
+                      <p className="text-sm" style={{ fontWeight: 700 }}>Thong bao</p>
+                      <button
+                        onClick={() => { void handleMarkAllRead(); }}
+                        className="text-xs text-[#3dcbb1] hover:underline disabled:text-gray-400"
+                        disabled={notifications.length === 0}
+                      >
+                        Danh dau da doc
+                      </button>
+                    </div>
+
+                    <div className="max-h-96 overflow-auto">
+                      {notificationLoading && <p className="px-3 py-3 text-sm text-gray-500">Dang tai...</p>}
+
+                      {!notificationLoading && notificationError && (
+                        <p className="px-3 py-3 text-sm text-amber-600">{notificationError}</p>
+                      )}
+
+                      {!notificationLoading && !notificationError && notifications.length === 0 && (
+                        <p className="px-3 py-3 text-sm text-gray-500">Ban chua co thong bao nao.</p>
+                      )}
+
+                      {!notificationLoading && !notificationError && notifications.map((item) => (
+                        <button
+                          key={item._id}
+                          onClick={() => { void handleMarkNotificationRead(item._id, item.read); }}
+                          className={`w-full text-left border-b px-3 py-2.5 hover:bg-gray-50 ${item.read ? "bg-white" : "bg-[#3dcbb1]/5"}`}
+                        >
+                          <p className="text-sm text-gray-900" style={{ fontWeight: item.read ? 500 : 700 }}>
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-xs text-gray-600 line-clamp-2">{item.message}</p>
+                          <p className="mt-1 text-[11px] text-gray-400">{formatNotificationTime(item.createdAt)}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
-              </button>
+              </div>
               <div className="relative">
                 <button
                   onClick={() => setShowMenu(!showMenu)}
