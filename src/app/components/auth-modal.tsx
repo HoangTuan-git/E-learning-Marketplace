@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 
 interface AuthModalProps {
@@ -11,33 +11,127 @@ interface AuthModalProps {
 
 export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalProps) {
   const { login, register, verifyOtp, resendOtp, forgotPassword, loginWithGoogle } = useAuth();
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleInitializedRef = useRef(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleReady, setIsGoogleReady] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [step, setStep] = useState<"form" | "otp" | "forgot">("form");
 
   const isSignup = mode === "signup";
 
-  const handleGoogleLogin = async () => {
-    const idToken = window.prompt("Dán Google ID token để đăng nhập:");
-    if (!idToken) {
+  useEffect(() => {
+    if (!googleClientId) {
       return;
     }
+
+    let isCancelled = false;
+
+    const initializeGoogle = () => {
+      if (!window.google?.accounts?.id) {
+        return false;
+      }
+
+      if (!googleInitializedRef.current) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: async (response) => {
+            const idToken = response.credential;
+            if (!idToken) {
+              setError("Không nhận được Google ID token. Vui lòng thử lại.");
+              setIsLoading(false);
+              return;
+            }
+
+            setError("");
+            setMessage("");
+            setIsLoading(true);
+            try {
+              await loginWithGoogle(idToken);
+              onSuccess?.();
+            } catch (err: unknown) {
+              setError((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
+            } finally {
+              setIsLoading(false);
+            }
+          },
+        });
+        googleInitializedRef.current = true;
+      }
+
+      if (!isCancelled) {
+        setIsGoogleReady(true);
+      }
+
+      return true;
+    };
+
+    if (initializeGoogle()) {
+      return;
+    }
+
+    const scriptId = "google-identity-services";
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+
+    const handleLoad = () => {
+      initializeGoogle();
+    };
+
+    const handleError = () => {
+      if (!isCancelled) {
+        setError("Không thể tải Google Identity Services. Vui lòng thử lại sau.");
+        setIsGoogleReady(false);
+      }
+    };
+
+    if (!script) {
+      script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    script.addEventListener("load", handleLoad);
+    script.addEventListener("error", handleError);
+
+    return () => {
+      isCancelled = true;
+      script?.removeEventListener("load", handleLoad);
+      script?.removeEventListener("error", handleError);
+    };
+  }, [googleClientId, loginWithGoogle, onSuccess]);
+
+  const handleGoogleLogin = async () => {
+    if (!googleClientId) {
+      setError("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
+      return;
+    }
+
+    if (!window.google?.accounts?.id || !isGoogleReady) {
+      setError("Google Sign-In chưa sẵn sàng. Vui lòng thử lại sau vài giây.");
+      return;
+    }
+
     setError("");
     setMessage("");
     setIsLoading(true);
-    try {
-      await loginWithGoogle(idToken);
-      onSuccess?.();
-    } catch (err: unknown) {
-      setError((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
-    } finally {
-      setIsLoading(false);
-    }
+
+    window.google.accounts.id.prompt((notification) => {
+      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+        const reason = notification.isNotDisplayed()
+          ? notification.getNotDisplayedReason()
+          : notification.getSkippedReason();
+        setIsLoading(false);
+        setError(`Không thể mở đăng nhập Google. (${reason})`);
+      }
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -112,17 +206,17 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
           {step === "otp"
             ? "Nhập mã OTP đã được gửi về email để kích hoạt tài khoản."
             : step === "forgot"
-            ? "Nhập email để nhận hướng dẫn đặt lại mật khẩu."
-            : mode === "signup"
-            ? "Tham gia cùng chúng tôi để nhận nhiều ưu đãi. Chúng tôi cam kết bảo mật dữ liệu của bạn."
-            : "Đăng nhập để tiếp tục học tập."}
+              ? "Nhập email để nhận hướng dẫn đặt lại mật khẩu."
+              : mode === "signup"
+                ? "Tham gia cùng chúng tôi để nhận nhiều ưu đãi. Chúng tôi cam kết bảo mật dữ liệu của bạn."
+                : "Đăng nhập để tiếp tục học tập."}
         </p>
 
         {step === "form" && (
           <button className="w-full flex items-center justify-center gap-3 border rounded-lg py-2.5 mb-3 hover:bg-gray-50 transition disabled:opacity-60" onClick={handleGoogleLogin} disabled={isLoading}>
-          <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
-          <span className="text-sm">{mode === "signup" ? "Đăng ký với Google" : "Đăng nhập với Google"}</span>
-        </button>
+            <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" /><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" /><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" /><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" /></svg>
+            <span className="text-sm">{mode === "signup" ? "Đăng ký với Google" : "Đăng nhập với Google"}</span>
+          </button>
         )}
 
         {step === "form" && <div className="text-center text-sm text-gray-400 my-4">hoặc</div>}
@@ -164,12 +258,12 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
             {isLoading
               ? "Đang xử lý..."
               : step === "otp"
-              ? "Xác thực OTP"
-              : step === "forgot"
-              ? "Gửi yêu cầu"
-              : mode === "signup"
-              ? "Tạo tài khoản"
-              : "Đăng nhập"}
+                ? "Xác thực OTP"
+                : step === "forgot"
+                  ? "Gửi yêu cầu"
+                  : mode === "signup"
+                    ? "Tạo tài khoản"
+                    : "Đăng nhập"}
           </button>
         </form>
 

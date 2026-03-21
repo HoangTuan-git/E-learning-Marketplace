@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CreditCard, Building, Smartphone, Tag, X, Loader2 } from "lucide-react";
 import { useLayoutContext } from "./layout";
 import { useNavigate } from "react-router";
-import { formatPrice } from "./data";
+import { formatPrice } from "../../utils/price";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";
 

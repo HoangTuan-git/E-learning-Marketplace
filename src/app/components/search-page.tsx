@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { CourseCard } from "./course-card";
-import { courses } from "./data";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { searchService } from "../../services/searchService";
 import type { Course } from "../../types";
@@ -65,12 +64,9 @@ export function SearchPage() {
         setApiCourses(response.items.map(toCardCourse));
         setTotal(response.total);
       } catch {
-        setError("Không thể kết nối API tìm kiếm. Đang hiển thị dữ liệu mẫu.");
-        const local = courses
-          .filter((c) => !query || c.title.toLowerCase().includes(query.toLowerCase()))
-          .map((c) => ({ ...c, category: c.category }));
-        setApiCourses(local);
-        setTotal(local.length);
+        setError("Không thể kết nối API tìm kiếm. Vui lòng thử lại sau.");
+        setApiCourses([]);
+        setTotal(0);
       } finally {
         setLoading(false);
       }

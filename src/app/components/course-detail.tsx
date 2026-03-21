@@ -1,8 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { BookOpen, Clock, Play, ShoppingCart, Star } from "lucide-react";
+import { BookOpen, Clock, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
 import { useLayoutContext } from "./layout";
-import { courses, formatPrice } from "./data";
+import { formatPrice } from "../../utils/price";
 import { courseService } from "../../services/courseService";
 import { learningService } from "../../services/learningService";
 import { orderService } from "../../services/orderService";
@@ -117,23 +117,8 @@ export function CourseDetail() {
           }
         }
       } catch {
-        const fallback = courses.find((item) => String(item.id) === id) || courses[0];
-        setCourse({
-          id: String(fallback.id),
-          title: fallback.title,
-          instructor: fallback.instructor,
-          rating: fallback.rating,
-          reviews: fallback.reviews,
-          price: fallback.price,
-          originalPrice: fallback.originalPrice,
-          image: fallback.image,
-          level: fallback.level,
-          category: fallback.category,
-          duration: fallback.duration,
-          description: fallback.description,
-          sections: [],
-        });
-        setError("Khong the tai du lieu khoa hoc tu backend. Dang hien thi du lieu mau.");
+        setCourse(null);
+        setError("Khong the tai du lieu khoa hoc tu backend.");
       } finally {
         setLoading(false);
       }
@@ -173,6 +158,21 @@ export function CourseDetail() {
       lessons: course.sections.reduce((sum, section) => sum + section.lessons.length, 0),
     };
   }, [course]);
+
+  const ratingDistribution = useMemo(() => {
+    const counters: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    reviews.forEach((review) => {
+      const normalized = Math.max(1, Math.min(5, Math.round(review.rating)));
+      counters[normalized] += 1;
+    });
+
+    const maxCount = Math.max(1, ...Object.values(counters));
+    return [5, 4, 3, 2, 1].map((star) => ({
+      star,
+      count: counters[star],
+      percentage: (counters[star] / maxCount) * 100,
+    }));
+  }, [reviews]);
 
   const handleAddToCart = async () => {
     if (!course) {
@@ -297,13 +297,95 @@ export function CourseDetail() {
           </div>
 
           <div className="border-t pt-6">
-            <h2 className="text-lg mb-3" style={{ fontWeight: 700 }}>Danh gia khoa hoc</h2>
-            <div className="space-y-3 mb-5">
-              {reviews.length === 0 && <p className="text-sm text-gray-500">Chua co danh gia nao.</p>}
+            <div className="flex items-center gap-2 mb-5">
+              <MessageSquare size={18} className="text-[#3dcbb1]" />
+              <h2 className="text-[30px] leading-none" style={{ fontWeight: 700 }}>Đánh giá & Bình luận</h2>
+              <span className="text-lg text-gray-400">({reviewStats.ratingCount || reviews.length} đánh giá)</span>
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-6 mb-8 border">
+              <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4 md:gap-6 items-center">
+                <div>
+                  <p className="text-[52px] text-[#3dcbb1] leading-none" style={{ fontWeight: 700 }}>
+                    {(reviewStats.ratingAvg || course.rating || 0).toFixed(1)}
+                  </p>
+                  <div className="flex gap-1 mt-2 mb-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        size={18}
+                        className={star <= Math.round(reviewStats.ratingAvg || course.rating || 0) ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-sm text-gray-500">{(reviewStats.ratingCount || reviews.length).toLocaleString("vi-VN")} đánh giá</p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {ratingDistribution.map((item) => (
+                    <div key={item.star} className="grid grid-cols-[20px_16px_1fr_32px] items-center gap-2">
+                      <span className="text-gray-600">{item.star}</span>
+                      <Star size={13} className="text-yellow-400 fill-yellow-400" />
+                      <div className="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+                        <div className="h-full rounded-full bg-[#f2b600]" style={{ width: `${item.percentage}%` }} />
+                      </div>
+                      <span className="text-gray-500 text-right">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="border rounded-2xl p-6 mb-8 bg-white">
+              <p className="text-[30px] mb-4" style={{ fontWeight: 700 }}>Viết đánh giá của bạn</p>
+
+              <div className="flex items-center gap-3 mb-4">
+                <p className="text-[30px] text-gray-600">Đánh giá:</p>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="p-0.5"
+                      aria-label={`Chọn ${star} sao`}
+                    >
+                      <Star
+                        size={30}
+                        className={star <= reviewRating ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <textarea
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                rows={4}
+                className="w-full border rounded-2xl px-5 py-4 text-lg text-gray-700 placeholder:text-gray-400"
+                placeholder="Chia sẻ trải nghiệm của bạn về khóa học này..."
+              />
+
+              <div className="flex justify-end mt-4">
+                <button
+                  onClick={handleSubmitReview}
+                  disabled={submittingReview || !reviewText.trim()}
+                  className="inline-flex items-center gap-2 bg-[#9ddfd4] text-white px-6 py-3 rounded-2xl text-[28px] disabled:opacity-60"
+                  style={{ fontWeight: 700 }}
+                >
+                  <Send size={20} />
+                  {submittingReview ? "Đang gửi..." : "Gửi đánh giá"}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {reviews.length === 0 && <p className="text-sm text-gray-500">Chưa có đánh giá nào.</p>}
               {reviews.map((review) => (
                 <div key={review._id} className="border rounded-lg p-3">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm" style={{ fontWeight: 600 }}>Hoc vien</span>
+                    <span className="text-sm" style={{ fontWeight: 600 }}>Học viên</span>
                     <span className="text-xs text-gray-400">{formatReviewDate(review.createdAt)}</span>
                   </div>
                   <div className="flex gap-1 mb-2">
@@ -311,22 +393,9 @@ export function CourseDetail() {
                       <Star key={star} size={12} className={star <= review.rating ? "text-yellow-400 fill-yellow-400" : "text-gray-300"} />
                     ))}
                   </div>
-                  <p className="text-sm text-gray-600">{review.comment || "Khong co nhan xet"}</p>
+                  <p className="text-sm text-gray-600">{review.comment || "Không có nhận xét"}</p>
                 </div>
               ))}
-            </div>
-
-            <div className="border rounded-lg p-4">
-              <p className="text-sm mb-2" style={{ fontWeight: 600 }}>Viet danh gia</p>
-              <div className="flex gap-2 mb-2">
-                <select value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))} className="border rounded px-2 py-1 text-sm">
-                  {[5, 4, 3, 2, 1].map((v) => <option key={v} value={v}>{v} sao</option>)}
-                </select>
-              </div>
-              <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={3} className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Chia se trai nghiem cua ban" />
-              <button onClick={handleSubmitReview} disabled={submittingReview || !reviewText.trim()} className="mt-3 bg-[#3dcbb1] text-white px-4 py-2 rounded text-sm disabled:opacity-60">
-                {submittingReview ? "Dang gui..." : "Gui danh gia"}
-              </button>
             </div>
           </div>
         </div>

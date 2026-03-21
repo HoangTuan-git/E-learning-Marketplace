@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { Star } from "lucide-react";
-import { formatPrice } from "./data";
+import { formatPrice } from "../../utils/price";
 
 interface CourseCardProps {
   course: {

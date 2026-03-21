@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Trash2, ShoppingCart } from "lucide-react";
-import { formatPrice } from "./data";
+import { formatPrice } from "../../utils/price";
 import { useLayoutContext } from "./layout";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";

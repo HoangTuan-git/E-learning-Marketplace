@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { courseService } from "../../../services/courseService";
 import { reviewService } from "../../../services/reviewService";
-import { formatPrice } from "../data";
+import { formatPrice } from "../../../utils/price";
 import type { Course } from "../../../types";
 
 interface CourseDraftForm {

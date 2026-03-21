@@ -45,8 +45,8 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
   };
 
   return (
-    <nav className="bg-white shadow-sm sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 h-[60px] flex items-center gap-4">
+    <nav className="sticky top-0 z-50 bg-[#b8d971]">
+      <div className="max-w-[1680px] mx-auto px-6 lg:px-10 h-[72px] flex items-center gap-6">
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <div className="bg-[#3dcbb1] rounded-full w-[36px] h-[36px] flex items-center justify-center">
             <span className="text-white text-xl" style={{ fontWeight: 900 }}>m</span>
@@ -59,14 +59,14 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           <ChevronDown size={16} />
         </div>
 
-        <form onSubmit={handleSearch} className="flex-1 max-w-md">
+        <form onSubmit={handleSearch} className="flex-1 max-w-[760px] min-w-[280px] mx-2 lg:mx-6">
           <div className="relative">
             <input
               type="text"
               placeholder="Tìm kiếm khoá học..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-gray-100 rounded-md px-4 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]"
+              className="w-full rounded-md px-4 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] bg-[#e5f3c3]"
             />
             <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2">
               <Search size={18} className="text-gray-500" />
@@ -74,7 +74,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           </div>
         </form>
 
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-4 ml-auto">
           <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
             Trở thành giảng viên
           </Link>

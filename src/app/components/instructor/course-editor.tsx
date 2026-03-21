@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import type { Course, Section, Lesson, Resource, Coupon } from "./instructor-types";
 import { generateId, topicOptions, formatDuration } from "./instructor-types";
-import { formatPrice } from "../data";
+import { formatPrice } from "../../../utils/price";
 
 type Step = "info" | "sections" | "preview";
 

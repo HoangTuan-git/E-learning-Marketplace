@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { CheckCircle2, FileWarning, Loader2 } from "lucide-react";
 import { adminService } from "../../../services/adminService";
-import { formatPrice } from "../data";
+import { formatPrice } from "../../../utils/price";
 import type { Course, CourseDetailResponse } from "../../../types";
 
 export function AdminCourses() {

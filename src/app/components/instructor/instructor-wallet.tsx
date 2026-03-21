@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import { walletService } from "../../../services/walletService";
-import { formatPrice } from "../data";
+import { formatPrice } from "../../../utils/price";
 import type { Transaction } from "../../../types";
 
 export function InstructorWallet() {

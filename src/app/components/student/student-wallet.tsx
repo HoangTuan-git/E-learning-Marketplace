@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import { walletService } from "../../../services/walletService";
 import { orderService } from "../../../services/orderService";
-import { formatPrice } from "../data";
+import { formatPrice } from "../../../utils/price";
 import type { Order, Transaction } from "../../../types";
 
 export function StudentWallet() {
