@@ -6,16 +6,38 @@ import { StudentPlayer } from "./student-player";
 import { StudentProfile } from "./student-profile";
 import { StudentWallet } from "./student-wallet";
 import { StudentCertificates } from "./student-certificates";
+import defaultAvatar from "../../../assets/default_avatar.jfif";
+import { useAuth } from "../../../contexts/AuthContext";
 
 type Tab = "learning" | "player" | "profile" | "wallet" | "certificates";
 
+function getDisplayName(fullName?: string, displayName?: string, email?: string): string {
+  if (fullName?.trim()) {
+    return fullName.trim();
+  }
+
+  if (displayName?.trim()) {
+    return displayName.trim();
+  }
+
+  if (email) {
+    const [localPart] = email.split("@");
+    return localPart || "Hoc vien";
+  }
+
+  return "Hoc vien";
+}
+
 export function StudentDashboard() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const initialCourseId = searchParams.get("courseId");
   const initialTab: Tab = searchParams.get("tab") === "player" && initialCourseId ? "player" : "learning";
 
   const [tab, setTab] = useState<Tab>(initialTab);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialTab === "player" ? initialCourseId : null);
+  const displayName = getDisplayName(user?.fullName, user?.displayName, user?.email);
+  const displayAvatar = user?.avatarUrl || defaultAvatar;
 
   const navItems: { key: Tab; label: string; icon: typeof User }[] = [
     { key: "learning", label: "Bảng điều khiển", icon: BookOpen },
@@ -39,9 +61,9 @@ export function StudentDashboard() {
       <aside className="w-64 bg-white border-r shrink-0 hidden md:flex flex-col">
         <div className="p-5 border-b">
           <div className="flex items-center gap-3">
-            <img src="https://i.pravatar.cc/150?img=12" alt="avatar" className="w-10 h-10 rounded-full object-cover" />
-            <div>
-              <p className="text-sm" style={{ fontWeight: 600 }}>Jonathan Doe</p>
+            <img src={displayAvatar} alt="avatar" className="w-12 h-12 rounded-full object-cover shrink-0" />
+            <div className="min-w-0 flex flex-col justify-center">
+              <p className="text-sm truncate" style={{ fontWeight: 600 }}>{displayName}</p>
               <p className="text-xs text-gray-400">Học viên</p>
             </div>
           </div>
@@ -52,9 +74,8 @@ export function StudentDashboard() {
             <button
               key={item.key}
               onClick={() => setTab(item.key)}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition ${
-                tab === item.key ? "bg-[#3dcbb1]/10 text-[#3dcbb1]" : "text-gray-600 hover:bg-gray-50"
-              }`}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition ${tab === item.key ? "bg-[#3dcbb1]/10 text-[#3dcbb1]" : "text-gray-600 hover:bg-gray-50"
+                }`}
               style={{ fontWeight: tab === item.key ? 600 : 400 }}
             >
               <item.icon size={18} />
@@ -76,9 +97,8 @@ export function StudentDashboard() {
           <button
             key={item.key}
             onClick={() => setTab(item.key)}
-            className={`flex-1 flex flex-col items-center gap-1 py-3 text-[10px] ${
-              tab === item.key ? "text-[#3dcbb1]" : "text-gray-400"
-            }`}
+            className={`flex-1 flex flex-col items-center gap-1 py-3 text-[10px] ${tab === item.key ? "text-[#3dcbb1]" : "text-gray-400"
+              }`}
           >
             <item.icon size={20} />
             {item.label}
