@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle, Loader2, Pause, Play } from "lucide-react";
-import { courseService } from "../../../services/courseService";
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
 
@@ -24,7 +23,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
       setError("");
 
       const [courseDetail, learningProgress] = await Promise.all([
-        courseService.getCourseDetail(courseId),
+        learningService.getPlayerDetail(courseId),
         learningService.getProgress(courseId),
       ]);
 
