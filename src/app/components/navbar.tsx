@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { ShoppingCart, Search, Bell, ChevronDown, Menu, X } from "lucide-react";
+import { ShoppingCart, Search, Bell, Menu, X } from "lucide-react";
 import defaultAvatar from "../../assets/default_avatar.jfif";
 import { useEffect, useRef, useState } from "react";
 import { notificationService } from "../../services/notificationService";
@@ -166,7 +166,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
   };
 
   return (
-    <nav className="sticky top-0 z-50 bg-[#b8d971]">
+    <nav className="sticky top-0 z-50 bg-[#0f3f36] text-[#e7f5ef] border-b border-[#2d6a5e]">
       <div className="max-w-[1680px] mx-auto px-6 lg:px-10 h-[72px] flex items-center gap-6">
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <div className="bg-[#3dcbb1] rounded-full w-[36px] h-[36px] flex items-center justify-center">
@@ -175,11 +175,6 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           <span className="text-lg hidden sm:block" style={{ fontWeight: 800 }}>MyCourse.io</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-1 cursor-pointer text-[15px]">
-          <span>Danh mục</span>
-          <ChevronDown size={16} />
-        </div>
-
         <form onSubmit={handleSearch} className="flex-1 max-w-[760px] min-w-[280px] mx-2 lg:mx-6">
           <div className="relative">
             <input
@@ -187,17 +182,17 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
               placeholder="Tìm kiếm khoá học..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md px-4 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] bg-[#e5f3c3]"
+              className="w-full rounded-md px-4 py-2 pr-10 text-sm text-[#17352e] placeholder:text-[#6e8f85] outline-none focus:ring-2 focus:ring-[#3dcbb1] bg-[#e8f3ef]"
             />
             <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2">
-              <Search size={18} className="text-gray-500" />
+              <Search size={18} className="text-[#5b7a71]" />
             </button>
           </div>
         </form>
 
         <div className="hidden md:flex items-center gap-4 ml-auto">
           {!hasInstructorRole && (
-            <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
+            <Link to="/become-instructor" className="text-[15px] text-[#c2e5da] hover:text-white whitespace-nowrap">
               Trở thành giảng viên
             </Link>
           )}
@@ -267,7 +262,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
               <div className="relative">
                 <button
                   onClick={() => setShowMenu(!showMenu)}
-                  className="w-9 h-9 rounded-full overflow-hidden bg-[#3dcbb1] text-white flex items-center justify-center"
+                  className="w-9 h-9 rounded-full overflow-hidden bg-[#2e9d8d] text-white flex items-center justify-center"
                   style={{ borderRadius: "9999px", overflow: "hidden" }}
                 >
                   <img
@@ -299,10 +294,10 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
             </>
           ) : (
             <div className="flex items-center gap-2">
-              <button onClick={onLoginClick} className="px-4 py-1.5 border border-gray-300 rounded-full text-sm hover:bg-gray-50">
+              <button onClick={onLoginClick} className="px-4 py-1.5 border border-[#5f988b] rounded-full text-sm text-[#e7f5ef] hover:bg-[#174a40]">
                 Đăng nhập
               </button>
-              <button onClick={onSignupClick} className="px-4 py-1.5 bg-[#3dcbb1] text-white rounded-full text-sm hover:bg-[#35b89f]">
+              <button onClick={onSignupClick} className="px-4 py-1.5 bg-[#2e9d8d] text-white rounded-full text-sm hover:bg-[#268173]">
                 Đăng ký
               </button>
             </div>
@@ -315,13 +310,13 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden bg-white border-t px-4 py-4 space-y-3">
+        <div className="md:hidden bg-[#123f36] border-t border-[#2d6a5e] px-4 py-4 space-y-3 text-[#d6efe6]">
           <Link to="/become-instructor" className="block text-sm">Trở thành giảng viên</Link>
           <Link to="/cart" className="block text-sm">Giỏ hàng {cartCount > 0 && `(${cartCount})`}</Link>
           {!isLoggedIn && (
             <div className="flex gap-2">
-              <button onClick={onLoginClick} className="px-4 py-1.5 border rounded text-sm">Đăng nhập</button>
-              <button onClick={onSignupClick} className="px-4 py-1.5 bg-[#3dcbb1] text-white rounded text-sm">Đăng ký</button>
+              <button onClick={onLoginClick} className="px-4 py-1.5 border border-[#5f988b] rounded text-sm text-[#e7f5ef]">Đăng nhập</button>
+              <button onClick={onSignupClick} className="px-4 py-1.5 bg-[#2e9d8d] text-white rounded text-sm">Đăng ký</button>
             </div>
           )}
         </div>

@@ -14,6 +14,8 @@ import { PaymentCancelPage } from "./components/payment-cancel-page";
 import { StudentDashboard } from "./components/student/student-dashboard";
 import { InstructorDashboard } from "./components/instructor/instructor-dashboard";
 import { AdminDashboard } from "./components/admin/admin-dashboard";
+import { AdminInstructorDetailPage } from "./components/admin/admin-instructor-detail-page";
+import { AboutPage, CommunityPage, ContactPage, CookiesPage, PrivacyPage, TermsPage } from "./components/static-info-pages";
 import { RequireAuth, RequireRole } from "./components/route-guards";
 
 function ProtectedStudentDashboard() {
@@ -37,6 +39,14 @@ function ProtectedAdminDashboard() {
     RequireRole,
     { allowedRoles: ["ADMIN"] },
     createElement(AdminDashboard),
+  );
+}
+
+function ProtectedAdminInstructorDetailPage() {
+  return createElement(
+    RequireRole,
+    { allowedRoles: ["ADMIN"] },
+    createElement(AdminInstructorDetailPage),
   );
 }
 
@@ -87,6 +97,12 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: LandingPage },
       { path: "search", Component: SearchPage },
+      { path: "terms", Component: TermsPage },
+      { path: "privacy", Component: PrivacyPage },
+      { path: "cookies", Component: CookiesPage },
+      { path: "about", Component: AboutPage },
+      { path: "contact", Component: ContactPage },
+      { path: "community", Component: CommunityPage },
       { path: "course/:id", Component: CourseDetail },
       { path: "cart", Component: ProtectedCartPage },
       { path: "checkout", Component: ProtectedCheckoutPage },
@@ -100,7 +116,11 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: "/admin/*",
+    path: "/admin/instructors/:userId",
+    Component: ProtectedAdminInstructorDetailPage,
+  },
+  {
+    path: "/admin",
     Component: ProtectedAdminDashboard,
   },
 ]);

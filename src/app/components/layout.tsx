@@ -12,6 +12,7 @@ export interface LayoutContext {
   isLoggedIn: boolean;
   user: User | null;
   openLoginModal: () => void;
+  openSignupModal: (prefillEmail?: string) => void;
 }
 
 export function useLayoutContext() {
@@ -47,12 +48,23 @@ function getCachedUserRoles(): string[] {
 
 function LayoutShell() {
   const [authModal, setAuthModal] = useState<"login" | "signup" | null>(null);
+  const [signupPrefillEmail, setSignupPrefillEmail] = useState("");
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isLoggedIn, logout } = useAuth();
   const hideFooter = location.pathname.startsWith("/student");
+
+  const openLoginModal = () => {
+    setSignupPrefillEmail("");
+    setAuthModal("login");
+  };
+
+  const openSignupModal = (prefillEmail?: string) => {
+    setSignupPrefillEmail(prefillEmail?.trim() ?? "");
+    setAuthModal("signup");
+  };
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -85,8 +97,8 @@ function LayoutShell() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar
-        onLoginClick={() => setAuthModal("login")}
-        onSignupClick={() => setAuthModal("signup")}
+        onLoginClick={openLoginModal}
+        onSignupClick={() => openSignupModal()}
         isLoggedIn={isLoggedIn}
         user={user}
         onLogout={handleLogout}
@@ -94,17 +106,29 @@ function LayoutShell() {
         unreadCount={unreadCount}
       />
       <main className="flex-1">
-        <Outlet context={{ isLoggedIn, user, openLoginModal: () => setAuthModal("login") } satisfies LayoutContext} />
+        <Outlet
+          context={{
+            isLoggedIn,
+            user,
+            openLoginModal,
+            openSignupModal,
+          } satisfies LayoutContext}
+        />
       </main>
       {!hideFooter && <Footer />}
 
       {authModal && (
         <AuthModal
           mode={authModal}
-          onClose={() => setAuthModal(null)}
+          initialEmail={authModal === "signup" ? signupPrefillEmail : ""}
+          onClose={() => {
+            setAuthModal(null);
+            setSignupPrefillEmail("");
+          }}
           onSwitchMode={() => setAuthModal(authModal === "login" ? "signup" : "login")}
           onSuccess={() => {
             setAuthModal(null);
+            setSignupPrefillEmail("");
 
             const destination = resolvePostLoginPath(user?.roles ?? getCachedUserRoles());
             if (destination) {
