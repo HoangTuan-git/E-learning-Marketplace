@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { BookOpen, ChevronDown, Clock, FileText, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
 import { useLayoutContext } from "./layout";
@@ -472,33 +472,33 @@ export function CourseDetail() {
         </div>
 
         <div className="lg:col-span-1">
-          <div className="bg-white border rounded-xl p-6 sticky top-20">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="text-2xl" style={{ fontWeight: 700 }}>{formatPrice(course.price)}</span>
-              <span className="text-sm text-gray-400 line-through">{formatPrice(course.originalPrice)}</span>
+          <div className="bg-white border rounded-[20px] p-6 sticky top-20 shadow-sm">
+            <div className="flex items-baseline gap-3 mb-5">
+              <span className="text-[32px] tracking-tight" style={{ fontWeight: 800, color: '#111827' }}>{formatPrice(course.price)}</span>
+              <span className="text-[17px] text-gray-400 line-through" style={{ fontWeight: 600 }}>{formatPrice(course.originalPrice)}</span>
             </div>
             {checkingEnrollment ? (
-              <button disabled className="w-full bg-gray-100 text-gray-500 rounded-lg py-2.5 mb-4 text-sm" style={{ fontWeight: 600 }}>
+              <button disabled className="w-full bg-gray-100 text-gray-500 rounded-xl py-3 mb-5 text-[17px] transition-colors" style={{ fontWeight: 700 }}>
                 Đang kiểm tra...
               </button>
             ) : isEnrolled ? (
-              <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
+              <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-gray-900 rounded-xl py-3 mb-5 text-[17px] hover:bg-[#35b89f] transition-colors" style={{ fontWeight: 700 }}>
                 Tiếp tục học
               </button>
             ) : (
-              <>
-                <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-[#3dcbb1] rounded-lg py-2.5 mb-3 text-sm flex items-center justify-center gap-2 hover:bg-[#3dcbb1]/5" style={{ fontWeight: 600 }}>
-                  <ShoppingCart size={16} /> Thêm vào giỏ hàng
+              <div className="flex flex-col gap-2.5 mb-5">
+                <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-gray-900 rounded-xl py-3 text-[17px] flex items-center justify-center gap-2.5 hover:bg-[#3dcbb1]/5 transition-colors" style={{ fontWeight: 700 }}>
+                  <ShoppingCart size={20} strokeWidth={2.5} /> Thêm vào giỏ hàng
                 </button>
-                <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
+                <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-gray-900 rounded-xl py-3 text-[17px] hover:bg-[#35b89f] transition-colors" style={{ fontWeight: 700 }}>
                   Mua ngay
                 </button>
-              </>
+              </div>
             )}
-            <div className="space-y-2 text-sm text-gray-600">
-              <div className="flex items-center gap-2"><Clock size={14} /> {course.duration} nội dung</div>
-              <div className="flex items-center gap-2"><BookOpen size={14} /> {chapterSummary.sections} chương • {chapterSummary.lessons} bài học</div>
-              <div className="flex items-center gap-2"><Star size={14} /> Chứng chỉ hoàn thành</div>
+            <div className="space-y-3.5 text-[15px] text-gray-600">
+              <div className="flex items-center gap-3"><Clock size={18} className="text-gray-500" strokeWidth={1.5} /> {course.duration} nội dung</div>
+              <div className="flex items-center gap-3"><BookOpen size={18} className="text-gray-500" strokeWidth={1.5} /> {chapterSummary.sections} chương • {chapterSummary.lessons} bài học</div>
+              <div className="flex items-center gap-3"><Star size={18} className="text-gray-500" strokeWidth={1.5} /> Chứng chỉ hoàn thành</div>
             </div>
           </div>
         </div>

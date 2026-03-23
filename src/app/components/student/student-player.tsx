@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { ArrowLeft, Loader2, Pause, Play } from "lucide-react";
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
@@ -127,6 +127,13 @@ export function StudentPlayer({ onBack, courseId }: Props) {
   const completedLessons = progress.filter((item) => item.completed).length;
   const progressPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
+  const savedWatchTime = useMemo(() => {
+    if (!currentLessonId) return 0;
+    return completionMap.get(currentLessonId)?.watchTimeSec || 0;
+  }, [currentLessonId, completionMap]);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+
   const toggleSection = (sectionId: string) => {
     setExpandedSectionIds((prev) => {
       const next = new Set(prev);
@@ -153,63 +160,77 @@ export function StudentPlayer({ onBack, courseId }: Props) {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-60px)] flex-col overflow-hidden bg-gray-900">
-      <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
+    <div className="flex h-[calc(100vh-60px)] flex-col overflow-hidden bg-gray-900">
+      <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white shrink-0 z-30 shadow-md">
         <div className="flex min-w-0 items-center gap-3">
-          <button onClick={onBack}>
+          <button onClick={onBack} className="hover:text-[#3dcbb1] transition-colors p-1" aria-label="Quay lại">
             <ArrowLeft size={20} />
           </button>
           <div className="min-w-0">
-            <p className="truncate text-sm" style={{ fontWeight: 700 }}>{detail.course.title}</p>
-            <p className="truncate text-xs text-gray-400">{currentLesson?.title || "Chua chon bai hoc"}</p>
+            <p className="truncate text-[15px] leading-tight" style={{ fontWeight: 700 }}>{detail.course.title}</p>
+            <p className="truncate text-xs text-gray-400 mt-0.5">{currentLesson?.title || "Chưa chọn bài học"}</p>
           </div>
         </div>
-        <span className="text-xs text-gray-300">Tien do {progressPercent}%</span>
+        <span className="text-xs text-gray-300 font-medium bg-gray-800 px-3 py-1 rounded-full border border-gray-700">Tiến độ {progressPercent}%</span>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex flex-1 flex-col bg-black">
-          <div className="relative flex flex-1 items-center justify-center bg-gray-900">
+      <div className="flex flex-1 overflow-hidden bg-black h-full w-full">
+        {/* Video Area */}
+        <div className="flex flex-1 flex-col h-full min-w-0 relative">
+          <div className="relative flex flex-1 items-center justify-center bg-black w-full h-full">
             {currentYouTubeId ? (
-              <iframe
-                key={currentLesson?._id}
-                className="h-full w-full"
-                src={`https://www.youtube.com/embed/${currentYouTubeId}?rel=0&modestbranding=1&playsinline=1`}
-                title={currentLesson?.title || "YouTube video"}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
+              <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black">
+                <iframe
+                  key={currentLesson?._id}
+                  className="w-full h-full max-h-[100%]"
+                  src={`https://www.youtube.com/embed/${currentYouTubeId}?rel=0&modestbranding=1&playsinline=1${savedWatchTime > 0 ? `&start=${savedWatchTime}` : ""}`}
+                  title={currentLesson?.title || "YouTube video"}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              </div>
             ) : currentVideoUrl ? (
-              <video
-                key={currentLesson._id}
-                controls
-                className="h-full w-full object-contain bg-black"
-                src={currentVideoUrl}
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-              />
+              <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black">
+                <video
+                  ref={videoRef}
+                  key={currentLesson._id}
+                  controls
+                  className="w-full h-full object-contain"
+                  src={currentVideoUrl}
+                  onLoadedMetadata={(e) => {
+                    const video = e.target as HTMLVideoElement;
+                    if (savedWatchTime > 0 && !isNaN(video.duration)) {
+                      video.currentTime = Math.min(savedWatchTime, Math.max(0, video.duration - 2));
+                    }
+                  }}
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                />
+              </div>
             ) : (
-              <div className="text-center text-white/70">
+              <div className="text-center text-white/70 z-10">
                 <button
                   onClick={() => setIsPlaying((prev) => !prev)}
-                  className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-white/10"
+                  className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                 >
                   {isPlaying ? <Pause size={24} /> : <Play size={24} className="ml-1" />}
                 </button>
-                <p className="text-sm">Bai hoc nay khong co video public.</p>
+                <p className="text-sm font-medium">Bài học này không có video public.</p>
               </div>
             )}
-          </div>
 
-          <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
-            <span className="text-xs text-gray-400">Dang xem: {currentLesson ? currentLesson.title : "Chua chon bai hoc"}</span>
-            <span className="text-xs text-gray-400">{completedLessons}/{totalLessons} bai</span>
+            {/* Gradient Overlay for bottom text */}
+            <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent pointer-events-none flex justify-between items-end pb-6 sm:pb-4 z-10">
+              <span className="text-sm text-gray-200" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.8)" }}>Đang xem: {currentLesson ? currentLesson.title : "Chưa chọn bài học"}</span>
+              <span className="text-sm text-gray-200" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.8)" }}>{completedLessons}/{totalLessons} bài</span>
+            </div>
           </div>
         </div>
 
-        <aside className="hidden w-96 shrink-0 overflow-auto border-l bg-white md:block">
-          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Noi dung khoa hoc</div>
-          <div>
+        {/* Sidebar */}
+        <aside className="hidden w-[350px] shrink-0 flex-col bg-white border-l border-gray-200 md:flex overflow-hidden z-20">
+          <div className="border-b px-5 py-4 text-[15px] bg-white sticky top-0 z-10 shrink-0 text-gray-900" style={{ fontWeight: 800 }}>Nội dung khóa học</div>
+          <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
             {detail.sections
               .slice()
               .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -219,35 +240,43 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                   .sort((a, b) => a.orderIndex - b.orderIndex);
 
                 return (
-                  <div key={section._id} className="border-b">
+                  <div key={section._id} className="border-b border-gray-100 last:border-0">
                     <button
                       type="button"
                       onClick={() => {
                         toggleSection(section._id);
-                        if (lessons[0]?._id) {
+                        if (lessons[0]?._id && !expandedSectionIds.has(section._id)) {
                           setCurrentLessonId(lessons[0]._id);
                         }
                       }}
-                      className="w-full bg-gray-50 px-4 py-2 text-left text-xs text-gray-600 hover:bg-gray-100"
-                      style={{ fontWeight: 600 }}
+                      className="w-full bg-gray-50/80 px-5 py-3 text-left text-[13.5px] text-gray-700 hover:bg-gray-100 transition-colors"
+                      style={{ fontWeight: 700 }}
                     >
-                      Chuong {section.orderIndex + 1}: {section.title}
+                      Chương {section.orderIndex + 1}: {section.title}
                     </button>
-                    {expandedSectionIds.has(section._id) && lessons.map((lesson) => {
-                      const done = completionMap.get(lesson._id)?.completed || false;
-                      return (
-                        <button
-                          key={lesson._id}
-                          onClick={() => setCurrentLessonId(lesson._id)}
-                          className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-gray-50 ${
-                            currentLessonId === lesson._id ? "bg-[#3dcbb1]/10" : ""
-                          }`}
-                        >
-                          <span className="min-w-0 truncate">{lesson.title}</span>
-                          <span className={`ml-3 text-xs ${done ? "text-green-600" : "text-gray-400"}`}>{done ? "Done" : "Todo"}</span>
-                        </button>
-                      );
-                    })}
+                    {expandedSectionIds.has(section._id) && (
+                      <div className="py-1">
+                        {lessons.map((lesson) => {
+                          const done = completionMap.get(lesson._id)?.completed || false;
+                          const isCurrent = currentLessonId === lesson._id;
+                          return (
+                            <button
+                              key={lesson._id}
+                              onClick={() => setCurrentLessonId(lesson._id)}
+                              className={`group flex w-full items-center justify-between px-5 py-3 text-left transition-colors ${isCurrent ? "bg-[#ebf9f6] border-l-4 border-[#3dcbb1] pl-[16px]" : "hover:bg-gray-50 pl-5 border-l-4 border-transparent"
+                                }`}
+                            >
+                              <span className={`min-w-0 pr-3 truncate text-[14px] ${isCurrent ? "text-[#2aa58f] font-semibold" : "text-gray-600 group-hover:text-gray-900"}`}>
+                                {lesson.title}
+                              </span>
+                              <span className={`shrink-0 text-[11px] font-bold tracking-wider uppercase ${done ? "text-[#3dcbb1]" : "text-gray-300"}`}>
+                                {done ? "Done" : "Todo"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
