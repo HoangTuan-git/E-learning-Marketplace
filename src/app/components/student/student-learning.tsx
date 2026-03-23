@@ -24,7 +24,7 @@ export function StudentLearning({ onOpenPlayer }: Props) {
         const res = await learningService.getMyCourses({ page: 1, limit: 100 });
         setItems(res.items || []);
       } catch {
-        setError("Khong the tai danh sach khoa hoc dang hoc.");
+        setError("Không thể tải danh sách khóa học đang học.");
       } finally {
         setLoading(false);
       }
@@ -70,22 +70,22 @@ export function StudentLearning({ onOpenPlayer }: Props) {
   }, [items]);
 
   const filters: { key: FilterType; label: string; count: number }[] = [
-    { key: "all", label: "Tat ca", count: items.length },
-    { key: "in-progress", label: "Dang hoc", count: stats.inProgress },
-    { key: "completed", label: "Hoan thanh", count: stats.completed },
-    { key: "not-started", label: "Chua bat dau", count: items.filter((item) => (item.progressPercent || 0) === 0).length },
+    { key: "all", label: "Tất cả", count: items.length },
+    { key: "in-progress", label: "Đang học", count: stats.inProgress },
+    { key: "completed", label: "Hoàn thành", count: stats.completed },
+    { key: "not-started", label: "Chưa bắt đầu", count: items.filter((item) => (item.progressPercent || 0) === 0).length },
   ];
 
   return (
     <div>
-      <h1 className="mb-1 text-2xl" style={{ fontWeight: 700 }}>Bang dieu khien hoc tap</h1>
-      <p className="mb-6 text-sm text-gray-500">Du lieu dong bo tu learning service</p>
+      <h1 className="mb-1 text-2xl" style={{ fontWeight: 700 }}>Bảng điều khiển học tập</h1>
+      <p className="mb-6 text-sm text-gray-500">Dữ liệu đồng bộ từ learning service</p>
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Khoa da mua" value={stats.total} />
-        <Stat label="Dang hoc" value={stats.inProgress} />
-        <Stat label="Da hoan thanh" value={stats.completed} />
-        <Stat label="Tien do TB" value={`${stats.avg}%`} />
+        <Stat label="Khóa đã mua" value={stats.total} />
+        <Stat label="Đang học" value={stats.inProgress} />
+        <Stat label="Đã hoàn thành" value={stats.completed} />
+        <Stat label="Tiến độ TB" value={`${stats.avg}%`} />
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -94,7 +94,7 @@ export function StudentLearning({ onOpenPlayer }: Props) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tim khoa hoc..."
+            placeholder="Tìm khóa học..."
             className="w-full rounded-lg border py-2 pl-9 pr-4 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
           />
         </div>
@@ -105,9 +105,8 @@ export function StudentLearning({ onOpenPlayer }: Props) {
           <button
             key={item.key}
             onClick={() => setFilter(item.key)}
-            className={`rounded-full px-4 py-2 text-sm transition ${
-              filter === item.key ? "bg-[#3dcbb1] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
+            className={`rounded-full px-4 py-2 text-sm transition ${filter === item.key ? "bg-[#3dcbb1] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              }`}
             style={{ fontWeight: filter === item.key ? 600 : 400 }}
           >
             {item.label} ({item.count})
@@ -118,14 +117,14 @@ export function StudentLearning({ onOpenPlayer }: Props) {
       {loading ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-          Dang tai khoa hoc...
+          Đang tải khóa học...
         </div>
       ) : error ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error}</div>
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">
           <BookOpen size={32} className="mx-auto mb-2 opacity-40" />
-          Khong co khoa hoc phu hop.
+          Không có khóa học phù hợp.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -138,18 +137,18 @@ export function StudentLearning({ onOpenPlayer }: Props) {
                 className="rounded-xl border bg-white p-4 text-left transition hover:shadow-md"
               >
                 <p className="line-clamp-2 text-sm" style={{ fontWeight: 700 }}>{course.titleSnapshot}</p>
-                <p className="mt-1 text-xs text-gray-500">Trang thai: {course.status}</p>
+                <p className="mt-1 text-xs text-gray-500">Trạng thái: {course.status}</p>
 
                 <div className="mt-3 h-2 rounded-full bg-gray-100">
                   <div className={`h-full rounded-full ${progress === 100 ? "bg-green-500" : "bg-[#3dcbb1]"}`} style={{ width: `${progress}%` }} />
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
                   <span>{progress}%</span>
-                  <span>{progress === 100 ? "Xem lai" : "Tiep tuc hoc"}</span>
+                  <span>{progress === 100 ? "Xem lại" : "Tiếp tục học"}</span>
                 </div>
 
                 <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#3dcbb1] px-3 py-2 text-xs text-white" style={{ fontWeight: 600 }}>
-                  <Play size={12} /> Mo khoa hoc
+                  <Play size={12} /> Mở khóa học
                 </div>
               </button>
             );

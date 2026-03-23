@@ -1,4 +1,4 @@
-import { Outlet, useOutletContext } from "react-router";
+import { Outlet, useNavigate, useOutletContext } from "react-router";
 import { useEffect, useState } from "react";
 import { Navbar } from "./navbar";
 import { Footer } from "./footer";
@@ -18,10 +18,38 @@ export function useLayoutContext() {
   return useOutletContext<LayoutContext>();
 }
 
+function normalizeRoles(roles?: string[]): string[] {
+  return (roles ?? []).map((role) => String(role).toUpperCase());
+}
+
+function resolvePostLoginPath(roles?: string[]): string | null {
+  const normalizedRoles = normalizeRoles(roles);
+
+  if (normalizedRoles.includes("ADMIN")) {
+    return "/admin";
+  }
+  return null;
+}
+
+function getCachedUserRoles(): string[] {
+  try {
+    const raw = localStorage.getItem("authUser");
+    if (!raw) {
+      return [];
+    }
+
+    const parsed = JSON.parse(raw) as User;
+    return parsed.roles ?? [];
+  } catch {
+    return [];
+  }
+}
+
 function LayoutShell() {
   const [authModal, setAuthModal] = useState<"login" | "signup" | null>(null);
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
+  const navigate = useNavigate();
   const { user, isLoggedIn, logout } = useAuth();
 
   useEffect(() => {
@@ -73,7 +101,14 @@ function LayoutShell() {
           mode={authModal}
           onClose={() => setAuthModal(null)}
           onSwitchMode={() => setAuthModal(authModal === "login" ? "signup" : "login")}
-          onSuccess={() => setAuthModal(null)}
+          onSuccess={() => {
+            setAuthModal(null);
+
+            const destination = resolvePostLoginPath(user?.roles ?? getCachedUserRoles());
+            if (destination) {
+              navigate(destination, { replace: true });
+            }
+          }}
         />
       )}
     </div>

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { ShoppingCart, Search, Bell, ChevronDown, Menu, X } from "lucide-react";
+import defaultAvatar from "../../assets/default_avatar.jfif";
 import { useEffect, useRef, useState } from "react";
 import { notificationService } from "../../services/notificationService";
 import type { Notification, User } from "../../types";
@@ -12,6 +13,23 @@ interface NavbarProps {
   onLogout?: () => void | Promise<void>;
   cartCount?: number;
   unreadCount?: number;
+}
+
+function getDisplayName(user?: User | null): string {
+  if (user?.fullName?.trim()) {
+    return user.fullName.trim();
+  }
+
+  if (user?.displayName?.trim()) {
+    return user.displayName.trim();
+  }
+
+  if (user?.email) {
+    const [localPart] = user.email.split("@");
+    return localPart || "Nguoi dung";
+  }
+
+  return "Nguoi dung";
 }
 
 export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, onLogout, cartCount = 0, unreadCount = 0 }: NavbarProps) {
@@ -27,9 +45,10 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
   const [localUnreadCount, setLocalUnreadCount] = useState(unreadCount);
   const notificationPanelRef = useRef<HTMLDivElement | null>(null);
 
-  const displayName = user?.fullName || user?.displayName || user?.email || "Người dùng";
+  const displayName = getDisplayName(user);
   const displayEmail = user?.email || "";
   const avatarUrl = user?.avatarUrl;
+  const hasInstructorRole = (user?.roles ?? []).some((role) => String(role).toUpperCase() === "INSTRUCTOR");
 
   useEffect(() => {
     setLocalUnreadCount(unreadCount);
@@ -177,9 +196,11 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
         </form>
 
         <div className="hidden md:flex items-center gap-4 ml-auto">
-          <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
-            Trở thành giảng viên
-          </Link>
+          {!hasInstructorRole && (
+            <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
+              Trở thành giảng viên
+            </Link>
+          )}
 
           <Link to="/cart" className="relative">
             <ShoppingCart size={22} />
@@ -244,12 +265,17 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                 )}
               </div>
               <div className="relative">
-                <button onClick={() => setShowMenu(!showMenu)} className="w-9 h-9 rounded-full overflow-hidden bg-[#3dcbb1] text-white flex items-center justify-center">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-sm" style={{ fontWeight: 700 }}>{displayName.charAt(0).toUpperCase()}</span>
-                  )}
+                <button
+                  onClick={() => setShowMenu(!showMenu)}
+                  className="w-9 h-9 rounded-full overflow-hidden bg-[#3dcbb1] text-white flex items-center justify-center"
+                  style={{ borderRadius: "9999px", overflow: "hidden" }}
+                >
+                  <img
+                    src={avatarUrl || defaultAvatar}
+                    alt="avatar"
+                    className="w-full h-full object-cover rounded-full"
+                    style={{ borderRadius: "9999px", display: "block" }}
+                  />
                 </button>
                 {showMenu && (
                   <div className="absolute right-0 top-12 bg-white shadow-lg rounded-lg w-56 py-2 z-50">
@@ -257,10 +283,11 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                       <p className="text-sm" style={{ fontWeight: 700 }}>{displayName}</p>
                       <p className="text-xs text-gray-500">{displayEmail}</p>
                     </div>
-                    <Link to="/profile" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Hồ sơ của tôi</Link>
                     <Link to="/student" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Khu vực học viên</Link>
                     <Link to="/my-courses" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Khoá học của tôi</Link>
-                    <Link to="/instructor" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Trang giảng viên</Link>
+                    {hasInstructorRole && (
+                      <Link to="/instructor" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Trang giảng viên</Link>
+                    )}
                     <div className="border-t mt-1 pt-1">
                       <button className="block w-full text-left px-4 py-2 hover:bg-gray-50 text-sm text-red-500 disabled:opacity-60" disabled={loggingOut} onClick={handleLogout}>
                         {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
