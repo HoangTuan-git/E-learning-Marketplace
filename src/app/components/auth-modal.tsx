@@ -5,12 +5,13 @@ import { useAuth } from "../../contexts/AuthContext";
 
 interface AuthModalProps {
   mode: "login" | "signup";
+  initialEmail?: string;
   onClose: () => void;
   onSwitchMode: () => void;
   onSuccess?: () => void;
 }
 
-export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalProps) {
+export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess }: AuthModalProps) {
   const { login, register, verifyOtp, resendOtp, forgotPassword, loginWithGoogle } = useAuth();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const googleInitializedRef = useRef(false);
@@ -22,6 +23,20 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
   const [step, setStep] = useState<"form" | "otp" | "forgot">("form");
 
   const isSignup = mode === "signup";
+  const isPrefilledSignupEmail = isSignup && !!initialEmail?.trim();
+
+  useEffect(() => {
+    if (mode !== "signup") {
+      return;
+    }
+
+    setStep("form");
+    form.setFieldsValue({
+      email: initialEmail || "",
+      password: "",
+      otp: "",
+    });
+  }, [form, initialEmail, mode]);
 
   useEffect(() => {
     if (!googleClientId) {
@@ -235,7 +250,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, onSuccess }: AuthModalP
             <Input
               size="large"
               placeholder="Email"
-              disabled={step === "otp" || isLoading}
+              disabled={step === "otp" || isLoading || isPrefilledSignupEmail}
             />
           </Form.Item>
 
