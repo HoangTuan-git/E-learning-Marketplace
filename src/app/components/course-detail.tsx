@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { BookOpen, Clock, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
+import { BookOpen, ChevronDown, Clock, FileText, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
 import { useLayoutContext } from "./layout";
 import { formatPrice } from "../../utils/price";
 import { courseService } from "../../services/courseService";
@@ -27,6 +27,12 @@ interface DisplayCourse {
   sections: Array<{ id: string; title: string; lessons: Array<{ id: string; title: string; durationSec?: number }> }>;
 }
 
+interface DisplayLesson {
+  id: string;
+  title: string;
+  durationSec?: number;
+}
+
 function toDuration(totalSec?: number) {
   if (!totalSec) {
     return "0 gio";
@@ -37,6 +43,22 @@ function toDuration(totalSec?: number) {
 
 function formatReviewDate(date: string) {
   return new Date(date).toLocaleDateString("vi-VN");
+}
+
+function formatLessonDuration(durationSec?: number) {
+  if (!durationSec || durationSec <= 0) {
+    return "0:00";
+  }
+
+  const minutes = Math.floor(durationSec / 60);
+  const seconds = durationSec % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+function formatSectionDuration(lessons: DisplayLesson[]) {
+  const totalDurationSec = lessons.reduce((sum, lesson) => sum + (lesson.durationSec || 0), 0);
+  const totalMinutes = Math.max(1, Math.round(totalDurationSec / 60));
+  return `${totalMinutes}min`;
 }
 
 export function CourseDetail() {
@@ -55,6 +77,7 @@ export function CourseDetail() {
   const [reviewRating, setReviewRating] = useState(5);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [checkingEnrollment, setCheckingEnrollment] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const loadCourseData = async () => {
@@ -99,6 +122,12 @@ export function CourseDetail() {
         };
 
         setCourse(mapped);
+        setExpandedSections(
+          mapped.sections.reduce<Record<string, boolean>>((acc, section, index) => {
+            acc[section.id] = index === 0;
+            return acc;
+          }, {}),
+        );
 
         const [reviewsResponse, statsResponse] = await Promise.all([
           reviewService.getCourseReviews(detail.course.courseId, { page: 1, limit: 20 }),
@@ -173,6 +202,13 @@ export function CourseDetail() {
       percentage: (counters[star] / maxCount) * 100,
     }));
   }, [reviews]);
+
+  const toggleSection = (sectionId: string) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [sectionId]: !prev[sectionId],
+    }));
+  };
 
   const handleAddToCart = async () => {
     if (!course) {
@@ -272,21 +308,52 @@ export function CourseDetail() {
             {course.sections.length === 0 ? (
               <p className="text-sm text-gray-500">Chua co thong tin chuong/bai hoc.</p>
             ) : (
-              <div className="space-y-3">
-                {course.sections.map((section) => (
-                  <div key={section.id} className="border rounded-lg p-4">
-                    <p className="text-sm mb-2" style={{ fontWeight: 600 }}>{section.title}</p>
-                    <div className="space-y-1.5">
-                      {section.lessons.map((lesson) => (
-                        <div key={lesson.id} className="text-sm text-gray-600 flex items-center gap-2">
-                          <Play size={12} className="text-gray-400" />
-                          <span>{lesson.title}</span>
-                          <span className="text-xs text-gray-400 ml-auto">{lesson.durationSec ? `${Math.round(lesson.durationSec / 60)} phut` : ""}</span>
+              <div className="rounded-xl border overflow-hidden divide-y bg-white">
+                {course.sections.map((section) => {
+                  const isExpanded = expandedSections[section.id] ?? false;
+
+                  return (
+                    <div key={section.id}>
+                      <button
+                        type="button"
+                        className="w-full px-4 py-3 flex items-center gap-3 text-left bg-gray-50 hover:bg-gray-100 transition-colors"
+                        onClick={() => toggleSection(section.id)}
+                        aria-expanded={isExpanded}
+                      >
+                        <ChevronDown
+                          size={16}
+                          className={`text-gray-600 transition-transform ${isExpanded ? "rotate-0" : "-rotate-90"}`}
+                        />
+                        <p className="text-[15px] text-gray-800 flex-1" style={{ fontWeight: 700 }}>
+                          {section.title}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          {section.lessons.length} bai hoc • {formatSectionDuration(section.lessons)}
+                        </p>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="divide-y">
+                          {section.lessons.length === 0 ? (
+                            <p className="px-4 py-3 text-sm text-gray-500">Chuong nay chua co bai hoc.</p>
+                          ) : (
+                            section.lessons.map((lesson) => {
+                              const useNoteIcon = /note/i.test(lesson.title);
+
+                              return (
+                                <div key={lesson.id} className="px-4 py-3 flex items-center gap-3 text-sm text-gray-700">
+                                  {useNoteIcon ? <FileText size={14} className="text-gray-500" /> : <Play size={14} className="text-gray-500" />}
+                                  <span className="flex-1">{lesson.title}</span>
+                                  <span className="text-gray-500">{formatLessonDuration(lesson.durationSec)}</span>
+                                </div>
+                              );
+                            })
+                          )}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

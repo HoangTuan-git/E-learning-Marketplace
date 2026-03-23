@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useOutletContext } from "react-router";
+import { Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useEffect, useState } from "react";
 import { Navbar } from "./navbar";
 import { Footer } from "./footer";
@@ -50,7 +50,9 @@ function LayoutShell() {
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isLoggedIn, logout } = useAuth();
+  const hideFooter = location.pathname.startsWith("/student");
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -94,7 +96,7 @@ function LayoutShell() {
       <main className="flex-1">
         <Outlet context={{ isLoggedIn, user, openLoginModal: () => setAuthModal("login") } satisfies LayoutContext} />
       </main>
-      <Footer />
+      {!hideFooter && <Footer />}
 
       {authModal && (
         <AuthModal

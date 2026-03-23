@@ -1,11 +1,47 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle, Loader2, Pause, Play } from "lucide-react";
+import { ArrowLeft, Loader2, Pause, Play } from "lucide-react";
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
 
 interface Props {
   onBack: () => void;
   courseId: string;
+}
+
+function extractYouTubeVideoId(rawUrl?: string): string | null {
+  if (!rawUrl) {
+    return null;
+  }
+
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.replace("www.", "").toLowerCase();
+
+    if (host === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      return id || null;
+    }
+
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      if (url.pathname === "/watch") {
+        return url.searchParams.get("v");
+      }
+
+      if (url.pathname.startsWith("/embed/")) {
+        const id = url.pathname.split("/")[2];
+        return id || null;
+      }
+
+      if (url.pathname.startsWith("/shorts/")) {
+        const id = url.pathname.split("/")[2];
+        return id || null;
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 export function StudentPlayer({ onBack, courseId }: Props) {
@@ -15,7 +51,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
-  const [marking, setMarking] = useState(false);
+  const [expandedSectionIds, setExpandedSectionIds] = useState<Set<string>>(new Set());
 
   const loadData = async () => {
     try {
@@ -29,6 +65,8 @@ export function StudentPlayer({ onBack, courseId }: Props) {
 
       setDetail(courseDetail);
       setProgress(learningProgress || []);
+
+      setExpandedSectionIds(new Set((courseDetail.sections || []).map((section) => section._id)));
 
       const initialLessonId = courseDetail.lessons
         .slice()
@@ -45,23 +83,6 @@ export function StudentPlayer({ onBack, courseId }: Props) {
     void loadData();
   }, [courseId]);
 
-  useEffect(() => {
-    if (!isPlaying || !currentLessonId) {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      void learningService.sendHeartbeat(courseId, {
-        lessonId: currentLessonId,
-        deltaWatchSec: 30,
-      });
-    }, 30000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [courseId, currentLessonId, isPlaying]);
-
   const completionMap = useMemo(() => {
     const map = new Map<string, LessonProgress>();
     progress.forEach((item) => {
@@ -77,23 +98,45 @@ export function StudentPlayer({ onBack, courseId }: Props) {
     return detail.lessons.find((lesson) => lesson._id === currentLessonId) || null;
   }, [detail, currentLessonId]);
 
+  const currentVideoUrl = currentLesson?.videoUrl;
+  const currentYouTubeId = useMemo(() => extractYouTubeVideoId(currentVideoUrl), [currentVideoUrl]);
+  const shouldSendHeartbeat = Boolean(currentLessonId) && (Boolean(currentYouTubeId) || isPlaying);
+
+  useEffect(() => {
+    setIsPlaying(false);
+  }, [currentLessonId]);
+
+  useEffect(() => {
+    if (!shouldSendHeartbeat || !currentLessonId) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      void learningService.sendHeartbeat(courseId, {
+        lessonId: currentLessonId,
+        deltaWatchSec: 30,
+      });
+    }, 30000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [courseId, currentLessonId, shouldSendHeartbeat]);
+
   const totalLessons = detail?.lessons.length || 0;
   const completedLessons = progress.filter((item) => item.completed).length;
   const progressPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
-  const markCompleted = async () => {
-    if (!currentLessonId) {
-      return;
-    }
-
-    try {
-      setMarking(true);
-      await learningService.completeLesson(courseId, currentLessonId);
-      const refreshed = await learningService.getProgress(courseId);
-      setProgress(refreshed || []);
-    } finally {
-      setMarking(false);
-    }
+  const toggleSection = (sectionId: string) => {
+    setExpandedSectionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) {
+        next.delete(sectionId);
+      } else {
+        next.add(sectionId);
+      }
+      return next;
+    });
   };
 
   if (loading) {
@@ -110,7 +153,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
   }
 
   return (
-    <div className="-m-6 flex h-[calc(100vh-60px)] flex-col md:-m-8">
+    <div className="flex min-h-[calc(100vh-60px)] flex-col overflow-hidden bg-gray-900">
       <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-3">
           <button onClick={onBack}>
@@ -127,12 +170,21 @@ export function StudentPlayer({ onBack, courseId }: Props) {
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-1 flex-col bg-black">
           <div className="relative flex flex-1 items-center justify-center bg-gray-900">
-            {currentLesson?.videoUrl ? (
+            {currentYouTubeId ? (
+              <iframe
+                key={currentLesson?._id}
+                className="h-full w-full"
+                src={`https://www.youtube.com/embed/${currentYouTubeId}?rel=0&modestbranding=1&playsinline=1`}
+                title={currentLesson?.title || "YouTube video"}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            ) : currentVideoUrl ? (
               <video
                 key={currentLesson._id}
                 controls
                 className="h-full w-full"
-                src={currentLesson.videoUrl}
+                src={currentVideoUrl}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
               />
@@ -150,17 +202,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
           </div>
 
           <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
-            <button
-              onClick={() => {
-                void markCompleted();
-              }}
-              disabled={marking || !currentLessonId}
-              className="inline-flex items-center gap-2 rounded bg-[#3dcbb1] px-3 py-2 text-xs disabled:opacity-50"
-              style={{ fontWeight: 600 }}
-            >
-              <CheckCircle size={13} />
-              {marking ? "Dang cap nhat..." : "Danh dau hoan thanh"}
-            </button>
+            <span className="text-xs text-gray-400">Dang xem: {currentLesson ? currentLesson.title : "Chua chon bai hoc"}</span>
             <span className="text-xs text-gray-400">{completedLessons}/{totalLessons} bai</span>
           </div>
         </div>
@@ -178,10 +220,20 @@ export function StudentPlayer({ onBack, courseId }: Props) {
 
                 return (
                   <div key={section._id} className="border-b">
-                    <p className="bg-gray-50 px-4 py-2 text-xs text-gray-600" style={{ fontWeight: 600 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleSection(section._id);
+                        if (lessons[0]?._id) {
+                          setCurrentLessonId(lessons[0]._id);
+                        }
+                      }}
+                      className="w-full bg-gray-50 px-4 py-2 text-left text-xs text-gray-600 hover:bg-gray-100"
+                      style={{ fontWeight: 600 }}
+                    >
                       Chuong {section.orderIndex + 1}: {section.title}
-                    </p>
-                    {lessons.map((lesson) => {
+                    </button>
+                    {expandedSectionIds.has(section._id) && lessons.map((lesson) => {
                       const done = completionMap.get(lesson._id)?.completed || false;
                       return (
                         <button
