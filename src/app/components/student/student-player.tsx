@@ -183,7 +183,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
               <video
                 key={currentLesson._id}
                 controls
-                className="h-full w-full"
+                className="h-full w-full object-contain bg-black"
                 src={currentVideoUrl}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}

@@ -33,6 +33,10 @@ interface DisplayLesson {
   durationSec?: number;
 }
 
+function getSectionLinkId(section: { _id: string; sectionId?: string }) {
+  return section.sectionId || section._id;
+}
+
 function toDuration(totalSec?: number) {
   if (!totalSec) {
     return "0 gio";
@@ -108,10 +112,10 @@ export function CourseDetail() {
           sections: detail.sections
             .sort((a, b) => a.orderIndex - b.orderIndex)
             .map((section) => ({
-              id: section._id,
+              id: getSectionLinkId(section),
               title: section.title,
               lessons: detail.lessons
-                .filter((lesson) => lesson.sectionId === section._id)
+                .filter((lesson) => lesson.sectionId === getSectionLinkId(section))
                 .sort((a, b) => a.orderIndex - b.orderIndex)
                 .map((lesson) => ({
                   id: lesson._id,
@@ -263,7 +267,7 @@ export function CourseDetail() {
       setReviewText("");
       setReviewRating(5);
     } catch {
-      setError("Khong the gui danh gia. Vui long kiem tra trang thai ghi danh cua ban.");
+      setError("Không thể gửi đánh giá. Vui lòng kiểm tra .");
     } finally {
       setSubmittingReview(false);
     }
@@ -299,14 +303,14 @@ export function CourseDetail() {
           </div>
 
           <div className="mb-6">
-            <h2 className="text-lg mb-2" style={{ fontWeight: 700 }}>Mo ta khoa hoc</h2>
+            <h2 className="text-lg mb-2" style={{ fontWeight: 700 }}>Mô tả khóa học</h2>
             <p className="text-sm text-gray-600 leading-relaxed">{course.description}</p>
           </div>
 
           <div className="mb-8">
-            <h2 className="text-lg mb-3" style={{ fontWeight: 700 }}>Noi dung khoa hoc</h2>
+            <h2 className="text-lg mb-3" style={{ fontWeight: 700 }}>Nội dung khóa học</h2>
             {course.sections.length === 0 ? (
-              <p className="text-sm text-gray-500">Chua co thong tin chuong/bai hoc.</p>
+              <p className="text-sm text-gray-500">chưa có nội dung.</p>
             ) : (
               <div className="rounded-xl border overflow-hidden divide-y bg-white">
                 {course.sections.map((section) => {
@@ -335,7 +339,7 @@ export function CourseDetail() {
                       {isExpanded && (
                         <div className="divide-y">
                           {section.lessons.length === 0 ? (
-                            <p className="px-4 py-3 text-sm text-gray-500">Chuong nay chua co bai hoc.</p>
+                            <p className="px-4 py-3 text-sm text-gray-500">Chương này chưa có bài học.</p>
                           ) : (
                             section.lessons.map((lesson) => {
                               const useNoteIcon = /note/i.test(lesson.title);
@@ -359,8 +363,8 @@ export function CourseDetail() {
           </div>
 
           <div className="mb-8">
-            <h2 className="text-lg mb-2" style={{ fontWeight: 700 }}>Giang vien</h2>
-            <p className="text-sm text-gray-600">{instructorBio || "Thong tin giang vien se duoc cap nhat som."}</p>
+            <h2 className="text-lg mb-2" style={{ fontWeight: 700 }}>Giảng viên</h2>
+            <p className="text-sm text-gray-600">{instructorBio || "Thông tin giảng viên sẽ được cập nhật sớm."}</p>
           </div>
 
           <div className="border-t pt-6">
@@ -452,7 +456,7 @@ export function CourseDetail() {
               {reviews.map((review) => (
                 <div key={review._id} className="border rounded-lg p-3">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm" style={{ fontWeight: 600 }}>Học viên</span>
+                    <span className="text-sm" style={{ fontWeight: 600 }}>{review.studentName || "Học viên"}</span>
                     <span className="text-xs text-gray-400">{formatReviewDate(review.createdAt)}</span>
                   </div>
                   <div className="flex gap-1 mb-2">
@@ -475,16 +479,16 @@ export function CourseDetail() {
             </div>
             {checkingEnrollment ? (
               <button disabled className="w-full bg-gray-100 text-gray-500 rounded-lg py-2.5 mb-4 text-sm" style={{ fontWeight: 600 }}>
-                Dang kiem tra ghi danh...
+                Đang kiểm tra...
               </button>
             ) : isEnrolled ? (
               <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
-                Tiep tuc hoc
+                Tiếp tục học
               </button>
             ) : (
               <>
                 <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-[#3dcbb1] rounded-lg py-2.5 mb-3 text-sm flex items-center justify-center gap-2 hover:bg-[#3dcbb1]/5" style={{ fontWeight: 600 }}>
-                  <ShoppingCart size={16} /> Them vao gio hang
+                  <ShoppingCart size={16} /> Thêm vào giỏ hàng
                 </button>
                 <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
                   Mua ngay
@@ -492,9 +496,9 @@ export function CourseDetail() {
               </>
             )}
             <div className="space-y-2 text-sm text-gray-600">
-              <div className="flex items-center gap-2"><Clock size={14} /> {course.duration} noi dung</div>
-              <div className="flex items-center gap-2"><BookOpen size={14} /> {chapterSummary.sections} chuong • {chapterSummary.lessons} bai hoc</div>
-              <div className="flex items-center gap-2"><Star size={14} /> Chung chi hoan thanh</div>
+              <div className="flex items-center gap-2"><Clock size={14} /> {course.duration} nội dung</div>
+              <div className="flex items-center gap-2"><BookOpen size={14} /> {chapterSummary.sections} chương • {chapterSummary.lessons} bài học</div>
+              <div className="flex items-center gap-2"><Star size={14} /> Chứng chỉ hoàn thành</div>
             </div>
           </div>
         </div>

@@ -186,6 +186,8 @@ export interface LessonProgress {
 export interface Review {
   _id: string;
   studentId: string;
+  studentName?: string;
+  studentAvatarUrl?: string;
   courseId: string;
   rating: number;
   comment?: string;
