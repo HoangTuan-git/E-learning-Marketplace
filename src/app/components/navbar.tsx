@@ -36,6 +36,8 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [showMenu, setShowMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -259,9 +261,18 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                   </div>
                 )}
               </div>
-              <div className="relative">
+              <div
+                className="relative"
+                ref={menuRef}
+                onMouseEnter={() => {
+                  if (menuTimeoutRef.current) clearTimeout(menuTimeoutRef.current);
+                  setShowMenu(true);
+                }}
+                onMouseLeave={() => {
+                  menuTimeoutRef.current = setTimeout(() => setShowMenu(false), 150);
+                }}
+              >
                 <button
-                  onClick={() => setShowMenu(!showMenu)}
                   className="w-9 h-9 rounded-full overflow-hidden bg-[#2e9d8d] text-white flex items-center justify-center"
                   style={{ borderRadius: "9999px", overflow: "hidden" }}
                 >
@@ -273,18 +284,17 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                   />
                 </button>
                 {showMenu && (
-                  <div className="absolute right-0 top-12 bg-white shadow-lg rounded-lg w-56 py-2 z-50">
-                    <div className="px-4 py-2 border-b">
-                      <p className="text-sm" style={{ fontWeight: 700 }}>{displayName}</p>
-                      <p className="text-xs text-gray-500">{displayEmail}</p>
+                  <div className="absolute right-0 top-10 bg-white shadow-xl rounded-xl w-56 py-1.5 z-50 border border-gray-100">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <p className="text-sm text-gray-900" style={{ fontWeight: 800 }}>{displayName}</p>
                     </div>
-                    <Link to="/student" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Khu vực học viên</Link>
-                    <Link to="/my-courses" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Khoá học của tôi</Link>
+                    <Link to="/student" className="flex items-center px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1" style={{ fontWeight: 600 }} onClick={() => setShowMenu(false)}>Khu vực học viên</Link>
+                    <Link to="/my-courses" className="flex items-center px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1" style={{ fontWeight: 600 }} onClick={() => setShowMenu(false)}>Khoá học của tôi</Link>
                     {hasInstructorRole && (
-                      <Link to="/instructor" className="block px-4 py-2 hover:bg-gray-50 text-sm" onClick={() => setShowMenu(false)}>Trang giảng viên</Link>
+                      <Link to="/instructor" className="flex items-center px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1" style={{ fontWeight: 600 }} onClick={() => setShowMenu(false)}>Trang giảng viên</Link>
                     )}
-                    <div className="border-t mt-1 pt-1">
-                      <button className="block w-full text-left px-4 py-2 hover:bg-gray-50 text-sm text-red-500 disabled:opacity-60" disabled={loggingOut} onClick={handleLogout}>
+                    <div className="border-t border-gray-100 mt-1 pt-1">
+                      <button className="flex items-center w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1 disabled:opacity-60 cursor-pointer" style={{ fontWeight: 600 }} disabled={loggingOut} onClick={handleLogout}>
                         {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
                       </button>
                     </div>
