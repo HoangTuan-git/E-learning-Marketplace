@@ -7,6 +7,7 @@ import {
 import type { Course, Section, Lesson, Resource, Coupon } from "./instructor-types";
 import { generateId, topicOptions, formatDuration } from "./instructor-types";
 import { formatPrice } from "../../../utils/price";
+import { courseService } from "../../../services/courseService";
 
 type Step = "info" | "sections" | "preview";
 
@@ -42,8 +43,91 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
   const [expandedLesson, setExpandedLesson] = useState<string | null>(null);
   const [dragItem, setDragItem] = useState<{ type: "section" | "lesson"; id: string; parentId?: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [persistedCourseId, setPersistedCourseId] = useState<string | null>(course?.id ?? null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string>("");
 
   const update = <K extends keyof Course>(key: K, val: Course[K]) => setData((d) => ({ ...d, [key]: val }));
+
+  const buildPayload = () => ({
+    title: data.title.trim(),
+    slug: data.slug,
+    description: data.description,
+    objectives: data.objectives.filter(Boolean),
+    requirements: data.requirements.filter(Boolean),
+    outcomes: data.outcomes.filter(Boolean),
+    topicId: data.topicId,
+    thumbnailUrl: data.thumbnailUrl,
+    basePrice: Number(data.basePrice) || 0,
+    salePrice: Number(data.salePrice) || 0,
+  });
+
+  const parseErrorMessage = (error: unknown, fallback: string) => {
+    if (error && typeof error === "object") {
+      const maybeAxios = error as { response?: { data?: { message?: string } }; message?: string };
+      if (maybeAxios.response?.data?.message) return maybeAxios.response.data.message;
+      if (maybeAxios.message) return maybeAxios.message;
+    }
+    return fallback;
+  };
+
+  const saveDraft = async () => {
+    if (!data.title.trim()) {
+      setActionMessage("Vui lòng nhập tên khoá học trước khi lưu.");
+      return null;
+    }
+
+    try {
+      setIsSaving(true);
+      setActionMessage("");
+      const payload = buildPayload();
+
+      if (persistedCourseId) {
+        await courseService.updateCourse(persistedCourseId, payload);
+        onSave(data);
+        setActionMessage("Đã lưu nháp khoá học.");
+        return persistedCourseId;
+      }
+
+      const created = await courseService.createCourse(payload);
+      const createdId = (created as { courseId?: string; id?: string }).courseId || (created as { id?: string }).id;
+      if (createdId) {
+        setPersistedCourseId(createdId);
+        setData((prev) => ({ ...prev, id: createdId }));
+      }
+      onSave(createdId ? { ...data, id: createdId } : data);
+      setActionMessage("Đã tạo khoá học và lưu nháp thành công.");
+      return createdId ?? null;
+    } catch (error) {
+      setActionMessage(parseErrorMessage(error, "Không thể lưu khoá học. Vui lòng thử lại."));
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const submitForReview = async () => {
+    try {
+      setIsSubmitting(true);
+      setActionMessage("");
+
+      let courseId = persistedCourseId;
+      if (!courseId) {
+        courseId = await saveDraft();
+      }
+      if (!courseId) return;
+
+      await courseService.submitCourse(courseId);
+      setData((prev) => ({ ...prev, status: "pending" }));
+      onSave({ ...data, id: courseId, status: "pending" });
+      setActionMessage("Đã gửi khoá học để admin duyệt.");
+    } catch (error) {
+      setActionMessage(parseErrorMessage(error, "Không thể gửi duyệt khoá học. Vui lòng thử lại."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const copyCode = (code: string, id: string) => {
     const textarea = document.createElement("textarea");
@@ -733,13 +817,13 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
             </div>
             <button
               onClick={() => {
-                update("status", "pending");
-                onSave({ ...data, status: "pending" });
+                void submitForReview();
               }}
+              disabled={isSaving || isSubmitting}
               className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-blue-700 transition shrink-0"
               style={{ fontWeight: 600 }}
             >
-              Gửi duyệt
+              {isSubmitting ? "Đang gửi..." : "Gửi duyệt"}
             </button>
           </div>
         )}
@@ -796,6 +880,10 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
       {step === "sections" && renderSections()}
       {step === "preview" && renderPreview()}
 
+      {actionMessage && (
+        <p className="mt-4 max-w-4xl text-sm text-gray-600">{actionMessage}</p>
+      )}
+
       {/* Navigation */}
       <div className="flex items-center justify-between mt-8 pt-6 border-t max-w-4xl">
         <button
@@ -810,11 +898,14 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
         </button>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => onSave(data)}
+            onClick={() => {
+              void saveDraft();
+            }}
+            disabled={isSaving || isSubmitting}
             className="px-5 py-2 border rounded-lg text-sm hover:bg-gray-50 transition"
             style={{ fontWeight: 600 }}
           >
-            Lưu nháp
+            {isSaving ? "Đang lưu..." : "Lưu nháp"}
           </button>
           {step !== "preview" && (
             <button
