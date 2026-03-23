@@ -7,7 +7,7 @@ function normalizeRoles(roles?: string[]): string[] {
 }
 
 interface GuardProps {
-  children: ReactNode;
+  children?: ReactNode;
   fallbackPath?: string;
 }
 

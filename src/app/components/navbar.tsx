@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { ShoppingCart, Search, Bell, ChevronDown, Menu, X } from "lucide-react";
+import { ShoppingCart, Search, Bell, Menu, X } from "lucide-react";
 import defaultAvatar from "../../assets/default_avatar.jfif";
 import { useEffect, useRef, useState } from "react";
 import { notificationService } from "../../services/notificationService";
@@ -174,11 +174,6 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           </div>
           <span className="text-lg hidden sm:block" style={{ fontWeight: 800 }}>MyCourse.io</span>
         </Link>
-
-        <div className="hidden md:flex items-center gap-1 cursor-pointer text-[15px] text-[#c2e5da]">
-          <span>Danh mục</span>
-          <ChevronDown size={16} />
-        </div>
 
         <form onSubmit={handleSearch} className="flex-1 max-w-[760px] min-w-[280px] mx-2 lg:mx-6">
           <div className="relative">

@@ -20,18 +20,18 @@ export function Footer() {
           <div>
             <p className="text-sm uppercase mb-3 text-[#97d1c0]" style={{ fontWeight: 700 }}>Chính sách</p>
             <div className="space-y-2">
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Điều khoản sử dụng</Link>
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Chính sách bảo mật</Link>
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Cookies</Link>
+              <Link to="/terms" className="block text-base text-[#c2e5da] hover:text-white">Điều khoản sử dụng</Link>
+              <Link to="/privacy" className="block text-base text-[#c2e5da] hover:text-white">Chính sách bảo mật</Link>
+              <Link to="/cookies" className="block text-base text-[#c2e5da] hover:text-white">Cookies</Link>
             </div>
           </div>
 
           <div>
             <p className="text-sm uppercase mb-3 text-[#97d1c0]" style={{ fontWeight: 700 }}>Về chúng tôi</p>
             <div className="space-y-2">
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Giới thiệu</Link>
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Liên hệ</Link>
-              <Link to="/search" className="block text-base text-[#c2e5da] hover:text-white">Cộng đồng học viên</Link>
+              <Link to="/about" className="block text-base text-[#c2e5da] hover:text-white">Giới thiệu</Link>
+              <Link to="/contact" className="block text-base text-[#c2e5da] hover:text-white">Liên hệ</Link>
+              <Link to="/community" className="block text-base text-[#c2e5da] hover:text-white">Cộng đồng học viên</Link>
             </div>
           </div>
 
