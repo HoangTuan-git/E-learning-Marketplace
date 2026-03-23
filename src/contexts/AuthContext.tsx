@@ -21,10 +21,98 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function normalizeRoles(roles?: string[]): string[] {
+  return (roles ?? []).map((role) => String(role).toUpperCase());
+}
+
+interface TokenPayload {
+  sub?: string;
+  email?: string;
+  roles?: string[];
+}
+
+function readTokenPayload(accessToken: string): TokenPayload | null {
+  try {
+    const parts = accessToken.split(".");
+    if (parts.length < 2 || !parts[1]) {
+      return null;
+    }
+
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const decoded = atob(padded);
+    return JSON.parse(decoded) as TokenPayload;
+  } catch {
+    return null;
+  }
+}
+
+function withNormalizedRoles(user: User): User {
+  return {
+    ...user,
+    roles: normalizeRoles(user.roles),
+  };
+}
+
+function mergeUserProfile(profile: User, cachedUser: User | null): User {
+  const merged = {
+    ...(cachedUser ?? {}),
+    ...profile,
+  } as User;
+
+  const profileRoles = normalizeRoles(profile.roles);
+  const cachedRoles = normalizeRoles(cachedUser?.roles);
+  merged.roles = profileRoles.length > 0 ? profileRoles : cachedRoles;
+
+  return merged;
+}
+
+function readCachedUser(): User | null {
+  const raw = localStorage.getItem("authUser");
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    return withNormalizedRoles(JSON.parse(raw) as User);
+  } catch {
+    localStorage.removeItem("authUser");
+    return null;
+  }
+}
+
+function buildBootstrapUser(accessToken: string, cachedUser: User | null): User | null {
+  const payload = readTokenPayload(accessToken);
+  const tokenUser: User | null = payload
+    ? {
+      userId: payload.sub,
+      id: payload.sub,
+      email: payload.email,
+      roles: normalizeRoles(payload.roles),
+    }
+    : null;
+
+  if (!cachedUser && !tokenUser) {
+    return null;
+  }
+
+  const merged = {
+    ...(tokenUser ?? {}),
+    ...(cachedUser ?? {}),
+  } as User;
+
+  const tokenRoles = normalizeRoles(tokenUser?.roles);
+  const cachedRoles = normalizeRoles(cachedUser?.roles);
+  merged.roles = cachedRoles.length > 0 ? cachedRoles : tokenRoles;
+
+  return merged;
+}
+
 function saveSession(accessToken: string, refreshToken: string, user: User) {
+  const normalizedUser = withNormalizedRoles(user);
   localStorage.setItem("accessToken", accessToken);
   localStorage.setItem("refreshToken", refreshToken);
-  localStorage.setItem("authUser", JSON.stringify(user));
+  localStorage.setItem("authUser", JSON.stringify(normalizedUser));
 }
 
 function clearSession() {
@@ -39,40 +127,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const bootstrap = async () => {
-      const token = localStorage.getItem("accessToken");
-      const cachedUser = localStorage.getItem("authUser");
-      if (!token) {
+      const accessToken = localStorage.getItem("accessToken");
+      const refreshToken = localStorage.getItem("refreshToken");
+      let cachedUser: User | null = null;
+      if (!accessToken || !refreshToken) {
+        clearSession();
         setIsLoading(false);
         return;
       }
 
+      cachedUser = readCachedUser();
       if (cachedUser) {
-        try {
-          const parsed = JSON.parse(cachedUser) as User;
-          const hasLegacySeed =
-            parsed?.fullName === "Jonathan Doe"
-            || String(parsed?.avatarUrl || "").includes("pravatar.cc");
+        const hasLegacySeed =
+          cachedUser?.fullName === "Jonathan Doe"
+          || String(cachedUser?.avatarUrl || "").includes("pravatar.cc");
 
-          if (hasLegacySeed) {
-            localStorage.removeItem("authUser");
-          } else {
-            setUser(parsed);
-          }
-        } catch {
+        if (hasLegacySeed) {
           localStorage.removeItem("authUser");
+          cachedUser = null;
+        } else {
+          setUser(cachedUser);
         }
       }
 
-      try {
-        const me = await userService.getProfile();
-        setUser(me);
-        localStorage.setItem("authUser", JSON.stringify(me));
-      } catch {
-        clearSession();
+      const bootstrapUser = buildBootstrapUser(accessToken, cachedUser);
+      if (bootstrapUser) {
+        const normalizedUser = withNormalizedRoles(bootstrapUser);
+        setUser(normalizedUser);
+        localStorage.setItem("authUser", JSON.stringify(normalizedUser));
+      } else {
         setUser(null);
-      } finally {
-        setIsLoading(false);
       }
+
+      setIsLoading(false);
     };
 
     bootstrap();
@@ -86,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async login(email: string, password: string) {
       const result = await authService.login({ email, password });
       saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(result.user);
+      setUser(withNormalizedRoles(result.user));
     },
 
     register(email: string, password: string) {
@@ -96,7 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async verifyOtp(email: string, otp: string) {
       const result = await authService.verifyRegistrationOtp({ email, otp });
       saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(result.user);
+      setUser(withNormalizedRoles(result.user));
     },
 
     async resendOtp(email: string) {
@@ -106,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async loginWithGoogle(idToken: string) {
       const result = await authService.googleLogin({ idToken });
       saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(result.user);
+      setUser(withNormalizedRoles(result.user));
     },
 
     async forgotPassword(email: string) {
@@ -132,8 +219,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async refreshProfile() {
       const me = await userService.getProfile();
-      setUser(me);
-      localStorage.setItem("authUser", JSON.stringify(me));
+      const cachedUser = readCachedUser();
+      const mergedUser = mergeUserProfile(me, user ?? cachedUser);
+      setUser(mergedUser);
+      localStorage.setItem("authUser", JSON.stringify(mergedUser));
     },
   }), [user, isLoading]);
 

@@ -14,7 +14,17 @@ export const userService = {
     return axiosClient.get<User>(`/api/v1/users/instructor/${userId}`);
   },
 
-  applyInstructor(payload: { fullName: string; expertise: string; experience: string; motivation: string }) {
+  applyInstructor(payload: {
+    fullName: string;
+    headline: string;
+    experience: string;
+    expertise: string;
+    educationLevel: string;
+    teachingTopics: string[];
+    portfolioUrl: string;
+    birthDate: string;
+    certificateUrls: string[];
+  }) {
     return axiosClient.post<{ message?: string }>("/api/v1/users/instructor/apply", payload);
   },
 

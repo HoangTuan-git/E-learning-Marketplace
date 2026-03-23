@@ -1,8 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { ShoppingCart, Search, Bell, ChevronDown, Menu, X } from "lucide-react";
-import { useState } from "react";
 import defaultAvatar from "../../assets/default_avatar.jfif";
-import type { User } from "../../types";
 import { useEffect, useRef, useState } from "react";
 import { notificationService } from "../../services/notificationService";
 import type { Notification, User } from "../../types";
@@ -198,9 +196,11 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
         </form>
 
         <div className="hidden md:flex items-center gap-4 ml-auto">
-          <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
-            Trở thành giảng viên
-          </Link>
+          {!hasInstructorRole && (
+            <Link to="/become-instructor" className="text-[15px] hover:text-[#3dcbb1] whitespace-nowrap">
+              Trở thành giảng viên
+            </Link>
+          )}
 
           <Link to="/cart" className="relative">
             <ShoppingCart size={22} />

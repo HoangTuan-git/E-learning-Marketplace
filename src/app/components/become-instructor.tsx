@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Award, Users, TrendingUp, BookOpen, CheckCircle, X } from "lucide-react";
+import { Award, Users, TrendingUp, BookOpen, CheckCircle, X, AlertCircle } from "lucide-react";
+import { userService } from "../../services/userService";
 
 export function BecomeInstructorPage() {
   const [showForm, setShowForm] = useState(false);
@@ -71,6 +72,7 @@ export function BecomeInstructorPage() {
 }
 
 function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     fullName: "",
     dob: "",
@@ -80,36 +82,99 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
     education: "university",
     portfolioUrl: "",
     certificates: "",
-    idPhoto: "",
   });
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
 
   const update = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const certificateList = form.certificates
+        .split('\n')
+        .map(url => url.trim())
+        .filter(url => url.length > 0);
+
+      await userService.applyInstructor({
+        fullName: form.fullName,
+        headline: form.shortBio,
+        experience: form.experience,
+        expertise: form.expertise,
+        educationLevel: form.education,
+        teachingTopics: [],
+        portfolioUrl: form.portfolioUrl,
+        birthDate: form.dob,
+        certificateUrls: certificateList,
+      });
+
+      setShowSuccess(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Đăng ký thất bại. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (showSuccess) {
+    return (
+      <div className="text-center py-8">
+        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <CheckCircle size={32} className="text-green-600" />
+        </div>
+        <h3 className="text-lg mb-2" style={{ fontWeight: 700 }}>Đăng ký thành công!</h3>
+        <p className="text-sm text-gray-600 mb-6">Đơn đăng ký của bạn đã được gửi. Admin sẽ xem xét trong 24-48 giờ.</p>
+        <button
+          onClick={() => {
+            setShowSuccess(false);
+            onSubmit();
+            navigate("/instructor");
+          }}
+          className="bg-[#3dcbb1] text-white px-6 py-2 rounded-lg hover:bg-[#35b89f] transition"
+          style={{ fontWeight: 600 }}
+        >
+          Quay lại
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error && (
+        <div className="flex gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <AlertCircle size={20} className="text-red-600 shrink-0 mt-0.5" />
+          <p className="text-sm text-red-600">{error}</p>
+        </div>
+      )}
       <div>
         <label className="text-xs text-gray-500 block mb-1">Họ và tên *</label>
-        <input required value={form.fullName} onChange={(e) => update("fullName", e.target.value)} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
+        <input required value={form.fullName} onChange={(e) => update("fullName", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Ngày sinh *</label>
-        <input type="date" required value={form.dob} onChange={(e) => update("dob", e.target.value)} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
+        <input type="date" required value={form.dob} onChange={(e) => update("dob", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Giới thiệu ngắn *</label>
-        <textarea required value={form.shortBio} onChange={(e) => update("shortBio", e.target.value)} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none" />
+        <textarea required value={form.shortBio} onChange={(e) => update("shortBio", e.target.value)} disabled={loading} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none disabled:bg-gray-50" />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Kinh nghiệm *</label>
-        <textarea required value={form.experience} onChange={(e) => update("experience", e.target.value)} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none" placeholder="Mô tả kinh nghiệm làm việc của bạn..." />
+        <textarea required value={form.experience} onChange={(e) => update("experience", e.target.value)} disabled={loading} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none disabled:bg-gray-50" placeholder="Mô tả kinh nghiệm làm việc của bạn..." />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Chuyên môn *</label>
-        <input required value={form.expertise} onChange={(e) => update("expertise", e.target.value)} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" placeholder="VD: Lập trình web, Thiết kế đồ họa..." />
+        <input required value={form.expertise} onChange={(e) => update("expertise", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" placeholder="VD: Lập trình web, Thiết kế đồ họa..." />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Trình độ học vấn *</label>
-        <select value={form.education} onChange={(e) => update("education", e.target.value)} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]">
+        <select value={form.education} onChange={(e) => update("education", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50">
           <option value="college">Cao đẳng</option>
           <option value="university">Đại học</option>
           <option value="postgrad">Cao học</option>
@@ -117,21 +182,14 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Đường dẫn Portfolio hoặc LinkedIn</label>
-        <input value={form.portfolioUrl} onChange={(e) => update("portfolioUrl", e.target.value)} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" placeholder="https://..." />
+        <input value={form.portfolioUrl} onChange={(e) => update("portfolioUrl", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" placeholder="https://..." />
       </div>
       <div>
         <label className="text-xs text-gray-500 block mb-1">Đường dẫn ảnh/file chứng chỉ (mỗi dòng 1 link)</label>
-        <textarea value={form.certificates} onChange={(e) => update("certificates", e.target.value)} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none" placeholder="Dán đường dẫn ảnh chứng chỉ..." />
+        <textarea value={form.certificates} onChange={(e) => update("certificates", e.target.value)} disabled={loading} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none disabled:bg-gray-50" placeholder="Dán đường dẫn ảnh chứng chỉ..." />
       </div>
-      <div>
-        <label className="text-xs text-gray-500 block mb-1">Ảnh thẻ CCCD *</label>
-        <div className="border-2 border-dashed rounded-lg p-4 text-center">
-          <input type="file" accept="image/*" className="text-sm" />
-          <p className="text-xs text-gray-400 mt-1">Tải lên ảnh CCCD mặt trước</p>
-        </div>
-      </div>
-      <button type="submit" className="w-full bg-[#3dcbb1] text-white rounded-lg py-3 text-sm hover:bg-[#35b89f] transition" style={{ fontWeight: 600 }}>
-        Gửi đăng ký
+      <button type="submit" disabled={loading} className="w-full bg-[#3dcbb1] text-white rounded-lg py-3 text-sm hover:bg-[#35b89f] transition disabled:bg-gray-400 disabled:cursor-not-allowed" style={{ fontWeight: 600 }}>
+        {loading ? "Đang gửi..." : "Gửi đăng ký"}
       </button>
     </form>
   );

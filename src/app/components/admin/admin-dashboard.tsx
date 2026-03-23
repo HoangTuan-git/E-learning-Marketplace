@@ -7,13 +7,27 @@ import { useAuth } from "../../../contexts/AuthContext";
 
 type Tab = "instructors" | "courses";
 
+function getAdminDisplayName(fullName?: string, email?: string): string {
+  if (fullName?.trim()) {
+    return fullName.trim();
+  }
+
+  if (email) {
+    const [localPart] = email.split("@");
+    return localPart || "Quản trị viên";
+  }
+
+  return "Quản trị viên";
+}
+
 export function AdminDashboard() {
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<Tab>("instructors");
+  const adminDisplayName = getAdminDisplayName(user?.fullName, user?.email);
 
   const navItems: { key: Tab; label: string; icon: typeof Users }[] = [
-    { key: "instructors", label: "Giang vien", icon: Users },
-    { key: "courses", label: "Khoa hoc", icon: BookOpen },
+    { key: "instructors", label: "Giảng viên", icon: Users },
+    { key: "courses", label: "Khóa học", icon: BookOpen },
   ];
 
   return (
@@ -24,11 +38,11 @@ export function AdminDashboard() {
             <div className="w-10 h-10 bg-[#3dcbb1] rounded-lg flex items-center justify-center">
               <Shield size={20} />
             </div>
-            <div>
-              <p className="text-sm" style={{ fontWeight: 700 }}>
-                {user?.fullName || user?.email || "Admin Panel"}
+            <div className="h-10 flex flex-col justify-center">
+              <p className="text-sm" style={{ fontWeight: 700, lineHeight: "13px" }}>
+                {adminDisplayName}
               </p>
-              <p className="text-xs text-white/50">Quan tri vien</p>
+              <p className="text-xs text-white/50" style={{ lineHeight: "11px", marginTop: -2 }}>Quản trị viên</p>
             </div>
           </div>
         </div>
@@ -38,9 +52,8 @@ export function AdminDashboard() {
             <button
               key={item.key}
               onClick={() => setTab(item.key)}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded-lg text-sm transition ${
-                tab === item.key ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white/80"
-              }`}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-lg text-sm transition ${tab === item.key ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white/80"
+                }`}
               style={{ fontWeight: tab === item.key ? 600 : 400 }}
             >
               <div className="flex items-center gap-3">
@@ -52,23 +65,20 @@ export function AdminDashboard() {
         </nav>
 
         <div className="p-3 border-t border-white/10">
-          <Link to="/" className="flex items-center gap-3 px-4 py-3 text-sm text-white/50 hover:text-white/80 rounded-lg hover:bg-white/5">
-            <LogOut size={18} /> Ve trang chinh
-          </Link>
           <button
             onClick={() => {
               void logout();
             }}
             className="flex items-center gap-3 px-4 py-3 text-sm text-red-400/80 hover:text-red-400 rounded-lg hover:bg-white/5 w-full"
           >
-            <LogOut size={18} /> Dang xuat
+            <LogOut size={18} /> Đăng xuất
           </button>
         </div>
       </aside>
 
       <div className="md:hidden fixed top-0 left-0 right-0 bg-[#1a1a2e] z-50 flex items-center px-4 h-14">
         <Shield size={20} className="text-[#3dcbb1] mr-2" />
-        <span className="text-white text-sm" style={{ fontWeight: 700 }}>Admin Panel</span>
+        <span className="text-white text-sm" style={{ fontWeight: 700 }}>Quản trị viên</span>
         <div className="flex-1" />
         {navItems.map((item) => (
           <button
@@ -84,7 +94,7 @@ export function AdminDashboard() {
       <main className="flex-1 overflow-auto md:p-0 pt-14 md:pt-0">
         <div className="bg-white border-b px-6 md:px-8 py-4 flex items-center gap-6">
           <h1 className="text-xl" style={{ fontWeight: 700 }}>
-            {tab === "instructors" ? "Quan ly giang vien" : "Quan ly khoa hoc"}
+            {tab === "instructors" ? "Quản lý giảng viên" : "Quản lý khóa học"}
           </h1>
           <div className="flex-1" />
         </div>

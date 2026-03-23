@@ -63,7 +63,11 @@ function ProtectedMyCoursesPage() {
 function ProtectedBecomeInstructorPage() {
   return createElement(
     RequireRole,
-    { allowedRoles: ["STUDENT"] },
+    {
+      allowedRoles: ["STUDENT"],
+      forbiddenRoles: ["INSTRUCTOR"],
+      fallbackPath: "/instructor"
+    },
     createElement(BecomeInstructorPage),
   );
 }
