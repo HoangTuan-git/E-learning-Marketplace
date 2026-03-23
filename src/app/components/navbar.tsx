@@ -184,7 +184,8 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
               placeholder="Tìm kiếm khoá học..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md px-4 py-2 pr-10 text-sm text-[#17352e] placeholder:text-[#6e8f85] outline-none focus:ring-2 focus:ring-[#3dcbb1] bg-[#e8f3ef]"
+              className="w-full rounded-md px-4 py-2 pr-10 text-sm placeholder:text-[#6e8f85] outline-none focus:ring-2 focus:ring-[#3dcbb1] bg-[#e8f3ef]"
+              style={{ color: '#17352e' }}
             />
             <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2">
               <Search size={18} className="text-[#5b7a71]" />
@@ -221,15 +222,16 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                 </button>
 
                 {showNotifications && (
-                  <div className="absolute right-0 top-12 w-80 rounded-lg border bg-white shadow-xl z-50 overflow-hidden">
-                    <div className="flex items-center justify-between border-b px-3 py-2">
-                      <p className="text-sm" style={{ fontWeight: 700 }}>Thong bao</p>
+                  <div className="absolute right-0 top-12 w-80 rounded-xl border border-gray-100 bg-white shadow-xl z-50 overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                      <p className="text-base text-gray-900" style={{ fontWeight: 800 }}>Thông báo</p>
                       <button
                         onClick={() => { void handleMarkAllRead(); }}
-                        className="text-xs text-[#3dcbb1] hover:underline disabled:text-gray-400"
+                        className="text-sm hover:underline disabled:text-gray-300 cursor-pointer transition-colors"
+                        style={{ fontWeight: 700, color: '#0f6b5c' }}
                         disabled={notifications.length === 0}
                       >
-                        Danh dau da doc
+                        Đánh dấu đã đọc
                       </button>
                     </div>
 
@@ -294,7 +296,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                       <Link to="/instructor" className="flex items-center px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1" style={{ fontWeight: 600 }} onClick={() => setShowMenu(false)}>Trang giảng viên</Link>
                     )}
                     <div className="border-t border-gray-100 mt-1 pt-1">
-                      <button className="flex items-center w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1 disabled:opacity-60 cursor-pointer" style={{ fontWeight: 600 }} disabled={loggingOut} onClick={handleLogout}>
+                      <button className="flex items-center w-full text-left px-4 py-2.5 text-sm hover:bg-[#f0faf7] hover:text-[#1b8b78] transition-colors duration-150 rounded-md mx-1 disabled:opacity-60 cursor-pointer" style={{ fontWeight: 700, color: '#1f2937' }} disabled={loggingOut} onClick={handleLogout}>
                         {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
                       </button>
                     </div>
