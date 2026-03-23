@@ -2,6 +2,10 @@ import { Navigate } from "react-router";
 import type { ReactNode } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 
+function normalizeRoles(roles?: string[]): string[] {
+  return (roles ?? []).map((role) => String(role).toUpperCase());
+}
+
 interface GuardProps {
   children: ReactNode;
   fallbackPath?: string;
@@ -9,6 +13,7 @@ interface GuardProps {
 
 interface RoleGuardProps extends GuardProps {
   allowedRoles: string[];
+  forbiddenRoles?: string[];
 }
 
 export function RequireAuth({ children, fallbackPath = "/" }: GuardProps) {
@@ -25,7 +30,7 @@ export function RequireAuth({ children, fallbackPath = "/" }: GuardProps) {
   return <>{children}</>;
 }
 
-export function RequireRole({ children, allowedRoles, fallbackPath = "/" }: RoleGuardProps) {
+export function RequireRole({ children, allowedRoles, forbiddenRoles, fallbackPath = "/" }: RoleGuardProps) {
   const { isLoggedIn, isLoading, user } = useAuth();
 
   if (isLoading) {
@@ -36,10 +41,14 @@ export function RequireRole({ children, allowedRoles, fallbackPath = "/" }: Role
     return <Navigate to={fallbackPath} replace />;
   }
 
-  const roles = user?.roles ?? [];
-  const hasRole = allowedRoles.some((role) => roles.includes(role));
+  const roles = normalizeRoles(user?.roles);
+  const normalizedAllowedRoles = normalizeRoles(allowedRoles);
+  const normalizedForbiddenRoles = normalizeRoles(forbiddenRoles || []);
 
-  if (!hasRole) {
+  const hasRole = normalizedAllowedRoles.some((role) => roles.includes(role));
+  const hasForbiddenRole = normalizedForbiddenRoles.some((role) => roles.includes(role));
+
+  if (!hasRole || hasForbiddenRole) {
     return <Navigate to={fallbackPath} replace />;
   }
 

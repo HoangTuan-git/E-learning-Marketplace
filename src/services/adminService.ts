@@ -26,7 +26,7 @@ export const adminService = {
     return axiosClient.post<{ message?: string }>(`/api/v1/admin/instructors/${userId}/unban`);
   },
 
-  getSubmittedCourses(params: { page?: number; limit?: number } = {}) {
+  getSubmittedCourses(params: { status?: "SUBMITTED" | "NEEDS_FIXES" | "PUBLISHED"; page?: number; limit?: number } = {}) {
     return axiosClient.get<PaginatedResponse<unknown>>("/api/v1/admin/courses/submitted", { params });
   },
 
