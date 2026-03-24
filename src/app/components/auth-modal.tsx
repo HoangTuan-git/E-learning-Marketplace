@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Form, Input, message } from "antd";
 import { useAuth } from "../../contexts/AuthContext";
 
@@ -14,12 +14,10 @@ interface AuthModalProps {
 export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess }: AuthModalProps) {
   const { login, register, verifyOtp, resendOtp, forgotPassword, loginWithGoogle } = useAuth();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-  const googleInitializedRef = useRef(false);
   const [form] = Form.useForm();
   const [messageApi, contextHolder] = message.useMessage();
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleReady, setIsGoogleReady] = useState(false);
   const [step, setStep] = useState<"form" | "otp" | "forgot">("form");
 
   const isSignup = mode === "signup";
@@ -39,109 +37,60 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
   }, [form, initialEmail, mode]);
 
   useEffect(() => {
-    if (!googleClientId) {
-      return;
-    }
+    const handleMessage = async (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type !== 'GOOGLE_AUTH_CALLBACK') return;
 
-    let isCancelled = false;
-
-    const initializeGoogle = () => {
-      if (!window.google?.accounts?.id) {
-        return false;
+      const { credential } = event.data;
+      if (!credential) {
+        messageApi.error("Không nhận được Google ID token. Vui lòng thử lại.");
+        setIsLoading(false);
+        return;
       }
 
-      if (!googleInitializedRef.current) {
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: async (response) => {
-            const idToken = response.credential;
-            if (!idToken) {
-              messageApi.error("Không nhận được Google ID token. Vui lòng thử lại.");
-              setIsLoading(false);
-              return;
-            }
-
-            setIsLoading(true);
-            try {
-              await loginWithGoogle(idToken);
-              messageApi.success("Đăng nhập Google thành công.");
-              onSuccess?.();
-            } catch (err: unknown) {
-              messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
-            } finally {
-              setIsLoading(false);
-            }
-          },
-        });
-        googleInitializedRef.current = true;
-      }
-
-      if (!isCancelled) {
-        setIsGoogleReady(true);
-      }
-
-      return true;
-    };
-
-    if (initializeGoogle()) {
-      return;
-    }
-
-    const scriptId = "google-identity-services";
-    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
-
-    const handleLoad = () => {
-      initializeGoogle();
-    };
-
-    const handleError = () => {
-      if (!isCancelled) {
-        messageApi.error("Không thể tải Google Identity Services. Vui lòng thử lại sau.");
-        setIsGoogleReady(false);
+      setIsLoading(true);
+      try {
+        await loginWithGoogle(credential);
+        messageApi.success("Đăng nhập Google thành công.");
+        onSuccess?.();
+      } catch (err: unknown) {
+        messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
+      } finally {
+        setIsLoading(false);
       }
     };
 
-    if (!script) {
-      script = document.createElement("script");
-      script.id = scriptId;
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [loginWithGoogle, messageApi, onSuccess]);
 
-    script.addEventListener("load", handleLoad);
-    script.addEventListener("error", handleError);
-
-    return () => {
-      isCancelled = true;
-      script?.removeEventListener("load", handleLoad);
-      script?.removeEventListener("error", handleError);
-    };
-  }, [googleClientId, loginWithGoogle, messageApi, onSuccess]);
-
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = () => {
     if (!googleClientId) {
       messageApi.error("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
       return;
     }
 
-    if (!window.google?.accounts?.id || !isGoogleReady) {
-      messageApi.error("Google Sign-In chưa sẵn sàng. Vui lòng thử lại sau vài giây.");
-      return;
-    }
+    const redirectUri = `${window.location.origin}/auth/google/callback`;
+    const scope = 'openid email profile';
+    const nonce = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?` +
+      `client_id=${encodeURIComponent(googleClientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=id_token` +
+      `&scope=${encodeURIComponent(scope)}` +
+      `&prompt=select_account` +
+      `&nonce=${encodeURIComponent(nonce)}`;
 
-    setIsLoading(true);
+    const width = 500;
+    const height = 600;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
 
-    window.google.accounts.id.prompt((notification) => {
-      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        const reason = notification.isNotDisplayed()
-          ? notification.getNotDisplayedReason()
-          : notification.getSkippedReason();
-        setIsLoading(false);
-        messageApi.error(`Không thể mở đăng nhập Google. (${reason})`);
-      }
-    });
+    window.open(
+      authUrl,
+      'google-auth-popup',
+      `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,scrollbars=yes`
+    );
   };
 
   const handleSubmit = async (values: { email: string; password?: string; otp?: string }) => {
