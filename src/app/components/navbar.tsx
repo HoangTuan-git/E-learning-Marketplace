@@ -4,6 +4,7 @@ import defaultAvatar from "../../assets/default_avatar.jfif";
 import { useEffect, useRef, useState } from "react";
 import { notificationService } from "../../services/notificationService";
 import type { Notification, User } from "../../types";
+import { getImageUrl } from "../../utils/url";
 
 interface NavbarProps {
   onLoginClick?: () => void;
@@ -177,7 +178,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           <span className="text-lg hidden sm:block" style={{ fontWeight: 800 }}>MyCourse.io</span>
         </Link>
 
-        <form onSubmit={handleSearch} className="flex-1 max-w-[760px] min-w-[280px] mx-2 lg:mx-6">
+        <form onSubmit={handleSearch} className="flex-1 min-w-[280px] mx-2 lg:mx-6">
           <div className="relative">
             <input
               type="text"
@@ -193,14 +194,14 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           </div>
         </form>
 
-        <div className="hidden md:flex items-center gap-4 ml-auto">
+        <div className="hidden md:flex items-center gap-6 shrink-0">
           {!hasInstructorRole && (
             <Link to="/become-instructor" className="text-[15px] text-[#c2e5da] hover:text-white whitespace-nowrap">
               Trở thành giảng viên
             </Link>
           )}
 
-          <Link to="/cart" className="relative">
+          <Link to="/cart" className="relative flex items-center">
             <ShoppingCart size={22} />
             {cartCount > 0 && (
               <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
@@ -212,7 +213,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
           {isLoggedIn ? (
             <>
               <div className="relative" ref={notificationPanelRef}>
-                <button className="relative" onClick={() => { void toggleNotifications(); }} aria-label="Thong bao">
+                <button className="relative flex items-center" onClick={() => { void toggleNotifications(); }} aria-label="Thong bao">
                   <Bell size={22} />
                   {localUnreadCount > 0 && (
                     <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
@@ -279,7 +280,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
                   style={{ borderRadius: "9999px", overflow: "hidden" }}
                 >
                   <img
-                    src={avatarUrl || defaultAvatar}
+                    src={getImageUrl(avatarUrl) || defaultAvatar}
                     alt="avatar"
                     className="w-full h-full object-cover rounded-full"
                     style={{ borderRadius: "9999px", display: "block" }}

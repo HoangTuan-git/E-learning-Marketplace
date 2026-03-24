@@ -8,6 +8,7 @@ import { StudentWallet } from "./student-wallet";
 import { StudentCertificates } from "./student-certificates";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import { useAuth } from "../../../contexts/AuthContext";
+import { getImageUrl } from "../../../utils/url";
 
 type Tab = "learning" | "player" | "profile" | "wallet" | "certificates";
 
@@ -37,7 +38,7 @@ export function StudentDashboard() {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialTab === "player" ? initialCourseId : null);
   const displayName = getDisplayName(user?.fullName, user?.displayName, user?.email);
-  const displayAvatar = user?.avatarUrl || defaultAvatar;
+  const displayAvatar = getImageUrl(user?.avatarUrl) || defaultAvatar;
 
   const navItems: { key: Tab; label: string; icon: typeof User }[] = [
     { key: "learning", label: "Bảng điều khiển", icon: BookOpen },

@@ -5,7 +5,6 @@ const API_BASE_URL = (import.meta as { env?: Record<string, string> }).env?.VITE
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
-  headers: { "Content-Type": "application/json" },
 });
 
 let isRefreshing = false;
@@ -51,6 +50,12 @@ axiosClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  // Nếu data là FormData, xoá Content-Type để axios/browser tự thêm boundary
+  if (config.data instanceof FormData) {
+    delete config.headers["Content-Type"];
+  } else if (!config.headers["Content-Type"]) {
+    config.headers["Content-Type"] = "application/json";
   }
   return config;
 });

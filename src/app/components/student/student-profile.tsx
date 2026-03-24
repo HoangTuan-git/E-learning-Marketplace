@@ -3,14 +3,18 @@ import { Camera, Loader2 } from "lucide-react";
 import { userService } from "../../../services/userService";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import type { User } from "../../../types";
+import { useAuth } from "../../../contexts/AuthContext";
+import { getImageUrl } from "../../../utils/url";
 
 export function StudentProfile() {
+  const { refreshProfile } = useAuth();
   const [profile, setProfile] = useState<User | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -40,9 +44,7 @@ export function StudentProfile() {
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
+    if (!file) return;
 
     if (!file.type.startsWith("image/")) {
       setError("Vui lòng chọn file ảnh hợp lệ.");
@@ -50,31 +52,37 @@ export function StudentProfile() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      updateField("avatarUrl", String(reader.result || ""));
-      setError("");
-    };
-    reader.readAsDataURL(file);
+    // Chỉ preview, chưa upload – đợi bấm Lưu
+    const previewUrl = URL.createObjectURL(file);
+    updateField("avatarUrl", previewUrl);
+    setPendingAvatarFile(file);
+    setSaved(false);
     event.target.value = "";
   };
 
   const handleSave = async () => {
-    if (!profile) {
-      return;
-    }
+    if (!profile) return;
 
     try {
       setSaving(true);
       setError("");
+
+      // Upload avatar nếu có ảnh mới đang chờ
+      if (pendingAvatarFile) {
+        const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
+        setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
+        setPendingAvatarFile(null);
+      }
+
       const updated = await userService.updateProfile({
         fullName: profile.fullName,
-        avatarUrl: profile.avatarUrl,
         phone: profile.phone,
         bio: profile.bio,
       });
       setProfile(updated);
       setSaved(true);
+      // Cập nhật sidebar ngay lập tức
+      await refreshProfile();
       setTimeout(() => setSaved(false), 2000);
     } catch {
       setError("Không thể cập nhật hồ sơ.");
@@ -106,7 +114,7 @@ export function StudentProfile() {
           <div className="relative h-20 w-20">
             <button type="button" onClick={handlePickAvatar} className="h-20 w-20 overflow-hidden rounded-full">
               <img
-                src={profile.avatarUrl || defaultAvatar}
+                src={getImageUrl(profile.avatarUrl) || defaultAvatar}
                 alt="avatar"
                 className="h-20 w-20 rounded-full object-cover"
               />

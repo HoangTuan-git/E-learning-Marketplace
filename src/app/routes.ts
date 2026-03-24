@@ -17,6 +17,7 @@ import { AdminDashboard } from "./components/admin/admin-dashboard";
 import { AdminInstructorDetailPage } from "./components/admin/admin-instructor-detail-page";
 import { AboutPage, CommunityPage, ContactPage, CookiesPage, PrivacyPage, TermsPage } from "./components/static-info-pages";
 import { RequireAuth, RequireRole } from "./components/route-guards";
+import { GoogleAuthCallback } from "./components/google-callback";
 
 function ProtectedStudentDashboard() {
   return createElement(
@@ -122,5 +123,9 @@ export const router = createBrowserRouter([
   {
     path: "/admin",
     Component: ProtectedAdminDashboard,
+  },
+  {
+    path: "/auth/google/callback",
+    Component: GoogleAuthCallback,
   },
 ]);

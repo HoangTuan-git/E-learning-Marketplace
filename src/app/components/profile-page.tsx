@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import defaultAvatar from "../../assets/default_avatar.jfif";
 import { useAuth } from "../../contexts/AuthContext";
+import { userService } from "../../services/userService";
+import { getImageUrl } from "../../utils/url";
 
 export function ProfilePage() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string>(defaultAvatar);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   useEffect(() => {
     setFullName(user?.fullName || user?.displayName || "");
@@ -27,12 +33,35 @@ export function ProfilePage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAvatarUrl(String(reader.result || defaultAvatar));
-    };
-    reader.readAsDataURL(file);
+    // Chỉ preview, chưa upload – đợi bấm Lưu
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarUrl(previewUrl);
+    setPendingAvatarFile(file);
+    setSaved(false);
     event.target.value = "";
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      setError("");
+
+      // Upload avatar nếu có ảnh mới đang chờ
+      if (pendingAvatarFile) {
+        const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
+        setAvatarUrl(avatarResult.avatarUrl || defaultAvatar);
+        setPendingAvatarFile(null);
+      }
+
+      await userService.updateProfile({ fullName, bio });
+      setSaved(true);
+      await refreshProfile();
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setError("Không thể cập nhật hồ sơ.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -42,10 +71,10 @@ export function ProfilePage() {
       {/* Avatar */}
       <div className="flex justify-center mb-8">
         <div className="relative">
-          <button onClick={handleAvatarClick} className="w-24 h-24 rounded-full bg-gray-200 overflow-hidden">
-            <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+          <button type="button" onClick={handleAvatarClick} className="w-24 h-24 rounded-full bg-gray-200 overflow-hidden cursor-pointer">
+            <img src={getImageUrl(avatarUrl) || defaultAvatar} alt="avatar" className="w-full h-full object-cover" />
           </button>
-          <button onClick={handleAvatarClick} className="absolute bottom-0 right-0 bg-black/70 rounded-full w-7 h-7 flex items-center justify-center">
+          <button type="button" onClick={handleAvatarClick} className="absolute bottom-0 right-0 bg-black/70 rounded-full w-7 h-7 flex items-center justify-center cursor-pointer">
             <Camera size={14} className="text-white" />
           </button>
           <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
@@ -63,9 +92,17 @@ export function ProfilePage() {
         </div>
       </div>
 
-      <div className="flex justify-center mt-8">
-        <button className="bg-[#3dcbb1] text-white px-12 py-2.5 rounded-xl text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
-          Lưu
+      {error ? <p className="mt-4 text-center text-sm text-amber-600">{error}</p> : null}
+
+      <div className="flex items-center justify-center gap-3 mt-8">
+        {saved ? <span className="text-sm text-green-600">Đã lưu thành công</span> : null}
+        <button
+          onClick={() => { void handleSave(); }}
+          disabled={saving}
+          className="bg-[#3dcbb1] text-white px-12 py-2.5 rounded-xl text-sm hover:bg-[#35b89f] disabled:opacity-60 cursor-pointer"
+          style={{ fontWeight: 600 }}
+        >
+          {saving ? "Đang lưu..." : "Lưu"}
         </button>
       </div>
     </div>

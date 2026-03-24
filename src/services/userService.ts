@@ -39,4 +39,16 @@ export const userService = {
   updateInstructorProfile(payload: Partial<User>) {
     return axiosClient.put<User>("/api/v1/users/instructor/me", payload);
   },
+
+  uploadUserAvatar(file: File) {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return axiosClient.post<User>("/api/v1/users/me/avatar", formData);
+  },
+
+  uploadInstructorAvatar(file: File) {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return axiosClient.post<User>("/api/v1/users/instructor/me/avatar", formData);
+  },
 };
