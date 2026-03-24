@@ -6,6 +6,7 @@ import { InstructorCoursesPage } from "./instructor-courses";
 import { InstructorWallet } from "./instructor-wallet";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import { useAuth } from "../../../contexts/AuthContext";
+import { getImageUrl } from "../../../utils/url";
 
 type Tab = "profile" | "courses" | "wallet";
 
@@ -30,7 +31,7 @@ export function InstructorDashboard() {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("courses");
   const displayName = getDisplayName(user?.fullName, user?.displayName, user?.email);
-  const displayAvatar = user?.avatarUrl || defaultAvatar;
+  const displayAvatar = getImageUrl(user?.avatarUrl) || defaultAvatar;
 
   const navItems: { key: Tab; label: string; icon: typeof User }[] = [
     { key: "profile", label: "Hồ sơ giảng viên", icon: User },
