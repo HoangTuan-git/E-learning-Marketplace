@@ -52,7 +52,7 @@ export function PaymentSuccessPage() {
   useEffect(() => {
     const resultCode = searchParams.get("resultCode");
     if (resultCode && resultCode !== "0") {
-      const providerMessage = searchParams.get("message") || "Thanh toan chua hoan tat.";
+      const providerMessage = searchParams.get("message") || "Thanh toán chưa hoàn tất.";
       setError(providerMessage);
       setState("failed");
       return;
@@ -61,7 +61,7 @@ export function PaymentSuccessPage() {
     const paymentIntentId = getPaymentIntentId(searchParams);
 
     if (!paymentIntentId) {
-      setError("Khong tim thay ma giao dich thanh toan.");
+      setError("Không tìm thấy mã giao dịch thanh toán.");
       setState("failed");
       return;
     }
@@ -76,10 +76,10 @@ export function PaymentSuccessPage() {
           return;
         }
 
-        setError("Giao dich chua hoan tat. Vui long kiem tra lai trong lich su don hang.");
+        setError("Giao dịch chưa hoàn tất. Vui lòng kiểm tra lại trong lịch sử đơn hàng.");
         setState("failed");
       } catch {
-        setError("Khong the kiem tra trang thai thanh toan luc nay.");
+        setError("Không thể kiểm tra trạng thái thanh toán lúc này.");
         setState("failed");
       }
     };
@@ -92,9 +92,9 @@ export function PaymentSuccessPage() {
       <div className="max-w-xl mx-auto px-4 py-20 text-center">
         <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#3dcbb1]" />
         <h1 className="mt-4 text-xl" style={{ fontWeight: 700 }}>
-          Dang xac nhan thanh toan
+          Đang xác nhận thanh toán
         </h1>
-        <p className="mt-2 text-sm text-gray-500">He thong dang doi soat voi cong thanh toan.</p>
+        <p className="mt-2 text-sm text-gray-500">Hệ thống đang đối soát với cổng thanh toán.</p>
       </div>
     );
   }
@@ -104,15 +104,15 @@ export function PaymentSuccessPage() {
       <div className="max-w-xl mx-auto px-4 py-20 text-center">
         <CircleX className="mx-auto h-14 w-14 text-red-500" />
         <h1 className="mt-4 text-2xl" style={{ fontWeight: 700 }}>
-          Thanh toan chua thanh cong
+          Thanh toán chưa thành công
         </h1>
         <p className="mt-2 text-sm text-gray-500">{error}</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link to="/checkout" className="rounded-lg bg-[#3dcbb1] px-5 py-2.5 text-sm text-white hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
-            Quay lai thanh toan
+            Quay lại thanh toán
           </Link>
           <Link to="/my-courses" className="rounded-lg border px-5 py-2.5 text-sm text-gray-700 hover:bg-gray-50" style={{ fontWeight: 600 }}>
-            Kiem tra khoa hoc
+            Kiểm tra khóa học
           </Link>
         </div>
       </div>
@@ -123,20 +123,20 @@ export function PaymentSuccessPage() {
     <div className="max-w-xl mx-auto px-4 py-20 text-center">
       <CheckCircle2 className="mx-auto h-14 w-14 text-[#3dcbb1]" />
       <h1 className="mt-4 text-2xl" style={{ fontWeight: 700 }}>
-        Thanh toan thanh cong
+        Thanh toán thành công
       </h1>
-      <p className="mt-2 text-sm text-gray-500">Giao dich cua ban da duoc ghi nhan. Ban co the bat dau hoc ngay bay gio.</p>
+      <p className="mt-2 text-sm text-gray-500">Giao dịch của bạn đã được ghi nhận. Bạn có thể bắt đầu học ngay bây giờ.</p>
       {payment?.amount ? (
         <p className="mt-3 text-sm text-gray-600">
-          So tien: <span style={{ fontWeight: 600 }}>{new Intl.NumberFormat("vi-VN").format(payment.amount)} VND</span>
+          Số tiền: <span style={{ fontWeight: 600 }}>{new Intl.NumberFormat("vi-VN").format(payment.amount)} VND</span>
         </p>
       ) : null}
       <div className="mt-6 flex justify-center gap-3">
         <Link to="/my-courses" className="rounded-lg bg-[#3dcbb1] px-5 py-2.5 text-sm text-white hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
-          Di den khoa hoc cua toi
+          Đến khóa học của tôi
         </Link>
         <Link to="/" className="rounded-lg border px-5 py-2.5 text-sm text-gray-700 hover:bg-gray-50" style={{ fontWeight: 600 }}>
-          Ve trang chu
+          Về trang chủ
         </Link>
       </div>
     </div>

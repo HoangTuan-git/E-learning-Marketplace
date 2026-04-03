@@ -24,7 +24,7 @@ export function InstructorWallet() {
         setBalance(b.balance || 0);
         setTransactions(txs.items || []);
       } catch {
-        setError("Khong the tai du lieu vi giang vien.");
+        setError("Không thể tải dữ liệu ví giảng viên.");
       } finally {
         setLoading(false);
       }
@@ -45,34 +45,34 @@ export function InstructorWallet() {
 
   return (
     <div>
-      <h1 className="mb-6 text-xl" style={{ fontWeight: 700 }}>Vi giang vien</h1>
+      <h1 className="mb-6 text-xl" style={{ fontWeight: 700 }}>Ví giảng viên</h1>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Metric label="So du hien tai" value={formatPrice(balance)} />
-        <Metric label="Tong vao" value={formatPrice(income)} />
-        <Metric label="Tong ra" value={formatPrice(outcome)} />
+        <Metric label="Số dư hiện tại" value={formatPrice(balance)} />
+        <Metric label="Tổng vào" value={formatPrice(income)} />
+        <Metric label="Tổng ra" value={formatPrice(outcome)} />
       </div>
 
       {loading ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-          Dang tai giao dich vi...
+          Đang tải giao dịch ví...
         </div>
       ) : error ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error}</div>
       ) : transactions.length === 0 ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">
           <Wallet size={28} className="mx-auto mb-2 opacity-40" />
-          Chua co giao dich nao
+          Chưa có giao dịch nào
         </div>
       ) : (
         <div className="rounded-xl border bg-white">
-          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Lich su giao dich</div>
+          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Lịch sử giao dịch</div>
           <div className="divide-y">
             {transactions.map((tx) => (
               <div key={tx.id} className="px-4 py-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p style={{ fontWeight: 600 }}>{tx.description || tx.refType || "Transaction"}</p>
+                  <p style={{ fontWeight: 600 }}>{tx.description || tx.refType || "Giao dịch"}</p>
                   <span className={tx.type === "CREDIT" ? "text-green-600" : "text-orange-600"} style={{ fontWeight: 700 }}>
                     {tx.type === "CREDIT" ? "+" : "-"}{formatPrice(tx.amount)}
                   </span>

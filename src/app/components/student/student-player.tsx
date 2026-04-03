@@ -35,7 +35,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
         .sort((a, b) => a.orderIndex - b.orderIndex)[0]?._id;
       setCurrentLessonId((prev) => prev || initialLessonId || null);
     } catch {
-      setError("Khong the tai noi dung khoa hoc.");
+      setError("Không thể tải nội dung khóa học.");
     } finally {
       setLoading(false);
     }
@@ -100,13 +100,13 @@ export function StudentPlayer({ onBack, courseId }: Props) {
     return (
       <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
         <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-        Dang tai player...
+        Đang tải...
       </div>
     );
   }
 
   if (!detail) {
-    return <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error || "Khong co du lieu khoa hoc"}</div>;
+    return <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error || "Không có dữ liệu khóa học"}</div>;
   }
 
   return (
@@ -118,10 +118,10 @@ export function StudentPlayer({ onBack, courseId }: Props) {
           </button>
           <div className="min-w-0">
             <p className="truncate text-sm" style={{ fontWeight: 700 }}>{detail.course.title}</p>
-            <p className="truncate text-xs text-gray-400">{currentLesson?.title || "Chua chon bai hoc"}</p>
+            <p className="truncate text-xs text-gray-400">{currentLesson?.title || "Chưa chọn bài học"}</p>
           </div>
         </div>
-        <span className="text-xs text-gray-300">Tien do {progressPercent}%</span>
+        <span className="text-xs text-gray-300">Tiến độ {progressPercent}%</span>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
@@ -144,7 +144,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                 >
                   {isPlaying ? <Pause size={24} /> : <Play size={24} className="ml-1" />}
                 </button>
-                <p className="text-sm">Bai hoc nay khong co video public.</p>
+                <p className="text-sm">Bài học này không có video công khai.</p>
               </div>
             )}
           </div>
@@ -159,14 +159,14 @@ export function StudentPlayer({ onBack, courseId }: Props) {
               style={{ fontWeight: 600 }}
             >
               <CheckCircle size={13} />
-              {marking ? "Dang cap nhat..." : "Danh dau hoan thanh"}
+              {marking ? "Đang cập nhật..." : "Đánh dấu hoàn thành"}
             </button>
-            <span className="text-xs text-gray-400">{completedLessons}/{totalLessons} bai</span>
+            <span className="text-xs text-gray-400">{completedLessons}/{totalLessons} bài</span>
           </div>
         </div>
 
         <aside className="hidden w-96 shrink-0 overflow-auto border-l bg-white md:block">
-          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Noi dung khoa hoc</div>
+          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Nội dung khóa học</div>
           <div>
             {detail.sections
               .slice()
@@ -179,7 +179,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                 return (
                   <div key={section._id} className="border-b">
                     <p className="bg-gray-50 px-4 py-2 text-xs text-gray-600" style={{ fontWeight: 600 }}>
-                      Chuong {section.orderIndex + 1}: {section.title}
+                      Chương {section.orderIndex + 1}: {section.title}
                     </p>
                     {lessons.map((lesson) => {
                       const done = completionMap.get(lesson._id)?.completed || false;
@@ -192,7 +192,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                           }`}
                         >
                           <span className="min-w-0 truncate">{lesson.title}</span>
-                          <span className={`ml-3 text-xs ${done ? "text-green-600" : "text-gray-400"}`}>{done ? "Done" : "Todo"}</span>
+                          <span className={`ml-3 text-xs ${done ? "text-green-600" : "text-gray-400"}`}>{done ? "Xong" : "Chưa học"}</span>
                         </button>
                       );
                     })}
