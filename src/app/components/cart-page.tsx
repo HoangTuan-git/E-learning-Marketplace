@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Trash2, ShoppingCart } from "lucide-react";
+import { toast } from "sonner";
 import { formatPrice, parsePrice } from "../../utils/price";
 import { useLayoutContext } from "./layout";
 import { orderService } from "../../services/orderService";
@@ -41,8 +42,9 @@ export function CartPage() {
     try {
       await orderService.removeFromCart(courseId);
       setCartItems((prev) => prev.filter((item) => item.courseId !== courseId));
+      toast.success("Đã xóa khỏi giỏ hàng.");
     } catch {
-      setError("Không thể xóa khóa học khỏi giỏ hàng.");
+      toast.error("Không thể xóa khỏi giỏ hàng.");
     }
   };
 

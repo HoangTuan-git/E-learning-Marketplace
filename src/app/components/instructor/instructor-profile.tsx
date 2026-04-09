@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Globe, Award, Mail, Calendar, GraduationCap } from "lucide-react";
 import { userService } from "../../../services/userService";
+import { toast } from "sonner";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import type { User } from "../../../types";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -130,10 +131,10 @@ export function InstructorProfilePage() {
         teachingTopics: profile.teachingTopics,
       } as Partial<User>);
       setProfile((prev) => (prev ? { ...prev, ...updated } : updated as InstructorProfileData));
-      // Cập nhật sidebar avatar
-      await refreshProfile();
+      toast.success("Hồ sơ đã được cập nhật!");
+      try { await refreshProfile(); } catch { /* ignore sidebar refresh error */ }
     } catch {
-      setError("Không thể cập nhật hồ sơ giảng viên.");
+      toast.error("Không thể lưu hồ sơ. Vui lòng thử lại.");
     } finally {
       setSaving(false);
     }
@@ -168,7 +169,7 @@ export function InstructorProfilePage() {
             <div className="mb-6 flex items-center gap-4 border-b pb-6">
               <div className="relative h-20 w-20 shrink-0">
                 <button type="button" onClick={handlePickAvatar} className="h-20 w-20 overflow-hidden rounded-full cursor-pointer">
-                  <img src={getImageUrl(profile.avatarUrl) || defaultAvatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" />
+                  <img src={getImageUrl(profile.avatarUrl) || defaultAvatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" onError={(e) => { e.currentTarget.src = defaultAvatar; }} />
                 </button>
                 <button type="button" onClick={handlePickAvatar} className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 cursor-pointer">
                   <Camera size={14} className="text-white" />

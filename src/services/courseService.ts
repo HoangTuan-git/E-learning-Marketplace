@@ -97,4 +97,22 @@ export const courseService = {
   deleteCoupon(courseId: string, couponId: string) {
     return axiosClient.delete<{ message?: string }>(`/api/v1/courses/${courseId}/coupons/${couponId}`);
   },
+
+  uploadVideo(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return axiosClient.post<{ url: string }>("/api/v1/courses/upload/video", form);
+  },
+
+  uploadResource(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return axiosClient.post<{ url: string }>("/api/v1/courses/upload/resource", form);
+  },
+
+  uploadThumbnail(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return axiosClient.post<{ url: string }>("/api/v1/courses/upload/thumbnail", form);
+  },
 };

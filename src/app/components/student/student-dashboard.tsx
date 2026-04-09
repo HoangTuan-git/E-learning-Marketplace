@@ -6,9 +6,7 @@ import { StudentPlayer } from "./student-player";
 import { StudentProfile } from "./student-profile";
 import { StudentWallet } from "./student-wallet";
 import { StudentCertificates } from "./student-certificates";
-import defaultAvatar from "../../../assets/default_avatar.jfif";
 import { useAuth } from "../../../contexts/AuthContext";
-import { getImageUrl } from "../../../utils/url";
 
 type Tab = "learning" | "player" | "profile" | "wallet" | "certificates";
 
@@ -38,7 +36,6 @@ export function StudentDashboard() {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [activeCourseId, setActiveCourseId] = useState<string | null>(initialTab === "player" ? initialCourseId : null);
   const displayName = getDisplayName(user?.fullName, user?.displayName, user?.email);
-  const displayAvatar = getImageUrl(user?.avatarUrl) || defaultAvatar;
 
   const navItems: { key: Tab; label: string; icon: typeof User }[] = [
     { key: "learning", label: "Bảng điều khiển", icon: BookOpen },
@@ -60,14 +57,9 @@ export function StudentDashboard() {
     <div className="min-h-[calc(100vh-60px)] flex">
       {/* Sidebar */}
       <aside className="w-64 bg-white border-r shrink-0 hidden md:flex flex-col">
-        <div className="p-5 border-b">
-          <div className="flex items-center gap-3">
-            <img src={displayAvatar} alt="avatar" className="w-12 h-12 rounded-full object-cover shrink-0" />
-            <div className="min-w-0 flex flex-col justify-center">
-              <p className="text-sm truncate" style={{ fontWeight: 600 }}>{displayName}</p>
-              <p className="text-xs text-gray-400">Học viên</p>
-            </div>
-          </div>
+        <div className="px-5 py-6 border-b text-center">
+          <p className="text-base truncate" style={{ fontWeight: 700 }}>{displayName}</p>
+          <p className="text-sm text-gray-400 mt-1">Học viên</p>
         </div>
 
         <nav className="flex-1 p-3 space-y-1">

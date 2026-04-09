@@ -35,14 +35,12 @@ export function AdminDashboard() {
       <aside className="w-64 bg-[#1a1a2e] text-white shrink-0 hidden md:flex flex-col">
         <div className="p-5 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#3dcbb1] rounded-lg flex items-center justify-center">
+            <div className="w-10 h-10 bg-[#3dcbb1] rounded-lg flex items-center justify-center shrink-0">
               <Shield size={20} />
             </div>
-            <div className="h-10 flex flex-col justify-center">
-              <p className="text-sm" style={{ fontWeight: 700, lineHeight: "13px" }}>
-                {adminDisplayName}
-              </p>
-              <p className="text-xs text-white/50" style={{ lineHeight: "11px", marginTop: -2 }}>Quản trị viên</p>
+            <div className="flex flex-col gap-0.5 justify-center">
+              <span className="text-sm leading-none" style={{ fontWeight: 700 }}>Admin Panel</span>
+              <span className="text-xs text-white/50 leading-none">MyCourse.io</span>
             </div>
           </div>
         </div>

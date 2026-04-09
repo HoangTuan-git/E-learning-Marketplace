@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle, Loader2, Pause, Play } from "lucide-react";
+import { toast } from "sonner";
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
 
@@ -91,6 +92,9 @@ export function StudentPlayer({ onBack, courseId }: Props) {
       await learningService.completeLesson(courseId, currentLessonId);
       const refreshed = await learningService.getProgress(courseId);
       setProgress(refreshed || []);
+      toast.success("Đã đánh dấu hoàn thành!");
+    } catch {
+      toast.error("Không thể cập nhật tiến độ.");
     } finally {
       setMarking(false);
     }
