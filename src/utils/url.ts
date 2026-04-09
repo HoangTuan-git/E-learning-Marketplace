@@ -10,3 +10,7 @@ export function getImageUrl(url?: string | null): string {
   }
   return `${API_BASE_URL}/${url}`;
 }
+
+// Alias for video and other media URLs — same logic as getImageUrl
+export const getMediaUrl = getImageUrl;
+

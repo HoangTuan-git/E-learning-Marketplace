@@ -1,35 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Send, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { courseService } from "../../../services/courseService";
 import { reviewService } from "../../../services/reviewService";
 import { formatPrice } from "../../../utils/price";
 import type { Course } from "../../../types";
 
-interface CourseDraftForm {
-  title: string;
-  description: string;
-  topicId: string;
-  basePrice: number;
-  salePrice: number;
-  thumbnailUrl: string;
+interface Props {
+  onCreateCourse?: () => void;
+  onEditCourse?: (courseId: string) => void;
 }
 
-const defaultForm: CourseDraftForm = {
-  title: "",
-  description: "",
-  topicId: "web",
-  basePrice: 0,
-  salePrice: 0,
-  thumbnailUrl: "",
-};
-
-export function InstructorCoursesPage() {
+export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
   const [items, setItems] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState<CourseDraftForm>(defaultForm);
   const [actingId, setActingId] = useState<string | null>(null);
   const [ratingByCourseId, setRatingByCourseId] = useState<Record<string, string>>({});
 
@@ -55,7 +40,7 @@ export function InstructorCoursesPage() {
 
       setRatingByCourseId(Object.fromEntries(statsEntries));
     } catch {
-      setError("Khong the tai danh sach khoa hoc giang vien.");
+      setError("Không thể tải danh sách khóa học giảng viên.");
     } finally {
       setLoading(false);
     }
@@ -74,34 +59,14 @@ export function InstructorCoursesPage() {
     };
   }, [items]);
 
-  const createCourse = async () => {
-    if (!form.title.trim()) {
-      return;
-    }
-
-    try {
-      setCreating(true);
-      await courseService.createCourse({
-        title: form.title.trim(),
-        description: form.description,
-        topicId: form.topicId,
-        basePrice: Number(form.basePrice) || 0,
-        salePrice: Number(form.salePrice) || 0,
-        thumbnailUrl: form.thumbnailUrl,
-      });
-      setForm(defaultForm);
-      setShowCreate(false);
-      await loadCourses();
-    } finally {
-      setCreating(false);
-    }
-  };
-
   const removeCourse = async (courseId: string) => {
     try {
       setActingId(courseId);
       await courseService.deleteCourse(courseId);
       await loadCourses();
+      toast.success("Đã xóa khóa học.");
+    } catch {
+      toast.error("Không thể xóa khóa học.");
     } finally {
       setActingId(null);
     }
@@ -112,6 +77,9 @@ export function InstructorCoursesPage() {
       setActingId(courseId);
       await courseService.submitCourse(courseId);
       await loadCourses();
+      toast.success("Đã nộp duyệt thành công!");
+    } catch {
+      toast.error("Không thể nộp duyệt. Vui lòng thử lại.");
     } finally {
       setActingId(null);
     }
@@ -120,92 +88,32 @@ export function InstructorCoursesPage() {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl" style={{ fontWeight: 700 }}>Khoa hoc cua toi</h1>
+        <h1 className="text-2xl" style={{ fontWeight: 700 }}>Khóa học của tôi</h1>
         <button
-          onClick={() => setShowCreate((prev) => !prev)}
+          onClick={() => onCreateCourse?.()}
           className="inline-flex items-center gap-2 rounded-lg bg-[#3dcbb1] px-4 py-2.5 text-sm text-white hover:bg-[#35b89f]"
           style={{ fontWeight: 600 }}
         >
-          <Plus size={15} /> Tao khoa hoc
+          <Plus size={15} /> Tạo khóa học
         </button>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card label="Tong" value={stats.total} />
-        <Card label="Published" value={stats.published} />
-        <Card label="Submitted" value={stats.submitted} />
-        <Card label="Draft/Need fixes" value={stats.draft} />
+        <Card label="Tổng" value={stats.total} />
+        <Card label="Đã xuất bản" value={stats.published} />
+        <Card label="Đã nộp duyệt" value={stats.submitted} />
+        <Card label="Nháp/Cần sửa" value={stats.draft} />
       </div>
-
-      {showCreate ? (
-        <div className="mb-6 rounded-xl border bg-white p-4">
-          <p className="mb-3 text-sm" style={{ fontWeight: 700 }}>Tao khoa hoc moi</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <input
-              value={form.title}
-              onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-              placeholder="Ten khoa hoc"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
-            />
-            <input
-              value={form.topicId}
-              onChange={(e) => setForm((prev) => ({ ...prev, topicId: e.target.value }))}
-              placeholder="Topic id"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
-            />
-            <input
-              type="number"
-              value={form.basePrice}
-              onChange={(e) => setForm((prev) => ({ ...prev, basePrice: Number(e.target.value) }))}
-              placeholder="Gia goc"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
-            />
-            <input
-              type="number"
-              value={form.salePrice}
-              onChange={(e) => setForm((prev) => ({ ...prev, salePrice: Number(e.target.value) }))}
-              placeholder="Gia khuyen mai"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30"
-            />
-            <input
-              value={form.thumbnailUrl}
-              onChange={(e) => setForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))}
-              placeholder="Thumbnail URL"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30 md:col-span-2"
-            />
-            <textarea
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-              placeholder="Mo ta"
-              className="rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]/30 md:col-span-2"
-            />
-          </div>
-          <div className="mt-3 flex justify-end gap-2">
-            <button onClick={() => setShowCreate(false)} className="rounded-lg border px-4 py-2 text-sm text-gray-600">Huy</button>
-            <button
-              onClick={() => {
-                void createCourse();
-              }}
-              disabled={creating}
-              className="rounded-lg bg-[#3dcbb1] px-4 py-2 text-sm text-white hover:bg-[#35b89f] disabled:opacity-50"
-              style={{ fontWeight: 600 }}
-            >
-              {creating ? "Dang tao..." : "Tao"}
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {loading ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-          Dang tai khoa hoc...
+          Đang tải khóa học...
         </div>
       ) : error ? (
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error}</div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">Chua co khoa hoc nao.</div>
+        <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">Chưa có khóa học nào.</div>
       ) : (
         <div className="space-y-3">
           {items.map((course) => {
@@ -218,16 +126,26 @@ export function InstructorCoursesPage() {
                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm" style={{ fontWeight: 700 }}>{course.title}</p>
-                    <p className="mt-1 text-xs text-gray-500">Status: {course.status || "N/A"}</p>
+                    <p className="mt-1 text-xs text-gray-500">Trạng thái: {course.status || "N/A"}</p>
                     <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
-                      <span>Gia: {formatPrice(course.salePrice || course.basePrice || 0)}</span>
-                      <span>Danh gia: {ratingByCourseId[course.courseId] || "N/A"}</span>
-                      <span>{course.totalSections || 0} chuong</span>
-                      <span>{course.totalLessons || 0} bai</span>
+                      <span>Giá: {formatPrice(course.salePrice || course.basePrice || 0)}</span>
+                      <span>Đánh giá: {ratingByCourseId[course.courseId] || "N/A"}</span>
+                      <span>{course.totalSections || 0} chương</span>
+                      <span>{course.totalLessons || 0} bài</span>
                     </div>
                   </div>
 
                   <div className="flex shrink-0 gap-2">
+                    {canSubmit && (
+                      <button
+                        onClick={() => onEditCourse?.(course.courseId)}
+                        disabled={isActing}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-700 disabled:opacity-40 hover:bg-gray-50"
+                        style={{ fontWeight: 600 }}
+                      >
+                        <Pencil size={13} /> Sửa
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         void submitCourse(course.courseId);
@@ -236,7 +154,7 @@ export function InstructorCoursesPage() {
                       className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-xs text-blue-700 disabled:opacity-40"
                       style={{ fontWeight: 600 }}
                     >
-                      <Send size={13} /> Submit
+                      <Send size={13} /> Nộp duyệt
                     </button>
                     <button
                       onClick={() => {
@@ -246,7 +164,7 @@ export function InstructorCoursesPage() {
                       className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"
                       style={{ fontWeight: 600 }}
                     >
-                      <Trash2 size={13} /> Xoa
+                      <Trash2 size={13} /> Xóa
                     </button>
                   </div>
                 </div>

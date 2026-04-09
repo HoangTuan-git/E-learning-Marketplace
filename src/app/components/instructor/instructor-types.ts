@@ -1,12 +1,14 @@
 export interface Resource {
-  id: string;
+  id: string;       // local React key
+  apiId?: string;   // resourceId UUID from DB — used for delete API calls
   type: "FILE" | "LINK";
   name: string;
   url: string;
 }
 
 export interface Lesson {
-  id: string;
+  id: string;       // local React key (may equal _id when loaded from DB)
+  apiId?: string;   // lessonId UUID from DB — used for delete/update API calls
   title: string;
   orderIndex: number;
   videoUrl: string;
@@ -16,7 +18,8 @@ export interface Lesson {
 }
 
 export interface Section {
-  id: string;
+  id: string;       // local React key (may equal _id when loaded from DB)
+  apiId?: string;   // sectionId UUID from DB — used for delete/update API calls
   title: string;
   orderIndex: number;
   lessons: Lesson[];
@@ -24,6 +27,7 @@ export interface Section {
 
 export interface Course {
   id: string;
+  courseId?: string; // real DB courseId — present when editing an existing course
   title: string;
   slug: string;
   description: string;

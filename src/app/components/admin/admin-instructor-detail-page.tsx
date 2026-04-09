@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { ArrowLeft, BookOpenCheck, CalendarDays, Loader2, UserCheck, UserX } from "lucide-react";
+import { ArrowLeft, Award, BookOpenCheck, Briefcase, CalendarDays, Globe, GraduationCap, Loader2, User, UserCheck, UserX } from "lucide-react";
 import { Modal, message } from "antd";
 import { adminService } from "../../../services/adminService";
 import type { InstructorApplication } from "../../../types";
+import { getImageUrl } from "../../../utils/url";
 
 const DEFAULT_AVATAR_URL = "https://ui-avatars.com/api/?name=User&background=E5E7EB&color=111827&size=160";
 
@@ -240,84 +241,132 @@ export function AdminInstructorDetailPage() {
                     <div className="rounded-2xl border bg-white px-6 py-14 text-center text-sm text-gray-400">Không tìm thấy hồ sơ.</div>
                 ) : (
                     <div className="space-y-4">
-                        <article className="rounded-2xl border bg-white p-5 md:p-7 shadow-[0_10px_30px_rgba(17,58,50,0.06)]">
-                            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                                <div className="flex items-start gap-4">
-                                    <img src={avatarUrl} alt={fullName} className="h-20 w-20 rounded-full border object-cover" />
+                        {/* ── Header ── */}
+                        <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-sm">
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="flex items-center gap-4">
+                                    <img
+                                        src={getImageUrl(avatarUrl) || avatarUrl}
+                                        alt={fullName}
+                                        className="h-16 w-16 shrink-0 rounded-full border-2 border-[#e0f3ef] object-cover"
+                                        onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR_URL; }}
+                                    />
                                     <div>
-                                        <h1 className="text-2xl text-[#163c33]" style={{ fontWeight: 700 }}>{fullName}</h1>
-                                        <p className="mt-1 text-sm text-gray-500">Mã người dùng: {detail.userId}</p>
-                                        <p className="mt-1 inline-flex items-center gap-1 text-sm text-gray-500">
-                                            <CalendarDays size={14} />
-                                            Nộp hồ sơ lúc: {new Date(detail.createdAt).toLocaleString("vi-VN")}
+                                        <h1 className="text-xl text-[#163c33]" style={{ fontWeight: 700 }}>{fullName}</h1>
+                                        {expertise && <p className="mt-1 text-sm text-[#1b8b78]">{expertise}</p>}
+                                        <p className="mt-1 inline-flex items-center gap-1 text-xs text-gray-400">
+                                            <CalendarDays size={13} />
+                                            Ngày gửi: {new Date(detail.createdAt).toLocaleDateString("vi-VN")}
                                         </p>
                                     </div>
                                 </div>
-
                                 {meta && (
-                                    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm ${meta.chipClass}`} style={{ fontWeight: 600 }}>
-                                        {meta.icon}
-                                        {meta.label}
+                                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${meta.chipClass}`} style={{ fontWeight: 600 }}>
+                                        {meta.icon}{meta.label}
                                     </span>
                                 )}
                             </div>
                         </article>
 
-                        <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-[0_10px_30px_rgba(17,58,50,0.06)]">
-                                <h2 className="mb-4 text-lg text-[#163c33]" style={{ fontWeight: 700 }}>Thông tin ứng viên</h2>
-                                <div className="space-y-3 text-[15px] text-gray-700 leading-relaxed">
-                                    {headline ? <p><span style={{ fontWeight: 600 }}>Giới thiệu:</span> {headline}</p> : null}
-                                    {expertise ? <p><span style={{ fontWeight: 600 }}>Chuyên môn:</span> {expertise}</p> : null}
-                                    {experience ? <p><span style={{ fontWeight: 600 }}>Kinh nghiệm:</span> {experience}</p> : null}
-                                    {educationLevel ? <p><span style={{ fontWeight: 600 }}>Trình độ:</span> {formatEducationLevel(educationLevel)}</p> : null}
-                                    {birthDateRaw ? <p><span style={{ fontWeight: 600 }}>Ngày sinh:</span> {new Date(birthDateRaw).toLocaleDateString("vi-VN")}</p> : null}
-                                    {portfolioUrl ? (
-                                        <p>
-                                            <span style={{ fontWeight: 600 }}>Portfolio:</span>{" "}
-                                            <a href={portfolioUrl} target="_blank" rel="noreferrer" className="text-[#1b8b78] hover:underline break-all">
-                                                {portfolioUrl}
-                                            </a>
-                                        </p>
-                                    ) : null}
-                                </div>
-                            </article>
-
-                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-[0_10px_30px_rgba(17,58,50,0.06)]">
-                                <h2 className="mb-4 text-lg text-[#163c33]" style={{ fontWeight: 700 }}>Liên hệ & Tài liệu</h2>
-
-                                <div className="space-y-2 text-sm text-gray-700">
-                                    <p><span style={{ fontWeight: 600 }}>Email:</span> {email || "Chưa cập nhật"}</p>
-                                    <p><span style={{ fontWeight: 600 }}>Số điện thoại:</span> {phone || "Chưa cập nhật"}</p>
-                                </div>
-
-                                <div className="mt-4 border-t pt-4">
-                                    <p className="text-sm text-[#163c33]" style={{ fontWeight: 700 }}>Chứng chỉ đính kèm</p>
-                                    {certificateUrls.length === 0 ? (
-                                        <p className="mt-2 text-sm text-gray-500">Chưa có tài liệu chứng chỉ.</p>
-                                    ) : (
-                                        <div className="mt-2 space-y-2">
-                                            {certificateUrls.map((url, index) => (
-                                                <a
-                                                    key={`${url}-${index}`}
-                                                    href={url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="block rounded-lg border border-[#d5e7e2] bg-[#f8fcfb] px-3 py-2 text-sm text-[#1b8b78] hover:bg-[#eef9f6] break-all"
-                                                >
-                                                    Chứng chỉ {index + 1}
-                                                </a>
-                                            ))}
+                        {/* ── Thông tin cá nhân ── */}
+                        {(fullName || birthDateRaw || headline) && (
+                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-sm">
+                                <h2 className="mb-4 flex items-center gap-2 text-base text-[#163c33]" style={{ fontWeight: 700 }}>
+                                    <User size={17} className="text-[#3dcbb1]" /> Thông tin cá nhân
+                                </h2>
+                                <div className="space-y-3 text-sm text-gray-700">
+                                    {fullName && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Họ và tên</p>
+                                            <p style={{ fontWeight: 600 }}>{fullName}</p>
+                                        </div>
+                                    )}
+                                    {birthDateRaw && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Ngày sinh</p>
+                                            <p style={{ fontWeight: 600 }}>{new Date(birthDateRaw).toLocaleDateString("vi-VN")}</p>
+                                        </div>
+                                    )}
+                                    {headline && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Giới thiệu</p>
+                                            <p className="leading-relaxed">{headline}</p>
                                         </div>
                                     )}
                                 </div>
                             </article>
-                        </div>
+                        )}
 
-                        {detail.status !== "PENDING" && (
-                            <div className="rounded-2xl border bg-white p-4 text-sm text-gray-500">
-                                Hồ sơ đã được xử lý. Bạn có thể quay lại danh sách để xem các hồ sơ khác.
-                            </div>
+                        {/* ── Kinh nghiệm & Chuyên môn ── */}
+                        {(experience || expertise) && (
+                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-sm">
+                                <h2 className="mb-4 flex items-center gap-2 text-base text-[#163c33]" style={{ fontWeight: 700 }}>
+                                    <Briefcase size={17} className="text-[#3dcbb1]" /> Kinh nghiệm & Chuyên môn
+                                </h2>
+                                <div className="space-y-3 text-sm text-gray-700">
+                                    {experience && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Kinh nghiệm</p>
+                                            <p className="leading-relaxed">{experience}</p>
+                                        </div>
+                                    )}
+                                    {expertise && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Chuyên môn</p>
+                                            <p>{expertise}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </article>
+                        )}
+
+                        {/* ── Học vấn & Chứng chỉ ── */}
+                        {(educationLevel || certificateUrls.length > 0) && (
+                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-sm">
+                                <h2 className="mb-4 flex items-center gap-2 text-base text-[#163c33]" style={{ fontWeight: 700 }}>
+                                    <GraduationCap size={17} className="text-[#3dcbb1]" /> Học vấn & Chứng chỉ
+                                </h2>
+                                <div className="space-y-3 text-sm text-gray-700">
+                                    {educationLevel && (
+                                        <div>
+                                            <p className="text-xs text-gray-400">Trình độ</p>
+                                            <p style={{ fontWeight: 600 }}>{formatEducationLevel(educationLevel)}</p>
+                                        </div>
+                                    )}
+                                    {certificateUrls.length > 0 && (
+                                        <div>
+                                            <p className="text-xs text-gray-400 mb-2">Chứng chỉ</p>
+                                            <div className="space-y-2">
+                                                {certificateUrls.map((url, index) => (
+                                                    <a
+                                                        key={`${url}-${index}`}
+                                                        href={url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="flex items-center gap-2 rounded-lg border border-[#d5e7e2] bg-[#f8fcfb] px-3 py-2 text-[#1b8b78] hover:bg-[#eef9f6] break-all"
+                                                        style={{ fontWeight: 600 }}
+                                                    >
+                                                        <Award size={14} className="shrink-0" />
+                                                        {url}
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </article>
+                        )}
+
+                        {/* ── Portfolio ── */}
+                        {portfolioUrl && (
+                            <article className="rounded-2xl border bg-white p-5 md:p-6 shadow-sm">
+                                <h2 className="mb-3 flex items-center gap-2 text-base text-[#163c33]" style={{ fontWeight: 700 }}>
+                                    <Globe size={17} className="text-[#3dcbb1]" /> Portfolio / LinkedIn
+                                </h2>
+                                <a href={portfolioUrl} target="_blank" rel="noreferrer" className="text-sm text-[#1b8b78] hover:underline break-all" style={{ fontWeight: 600 }}>
+                                    {portfolioUrl}
+                                </a>
+                            </article>
                         )}
                     </div>
                 )}

@@ -4,6 +4,7 @@ import { CourseCard } from "./course-card";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { searchService } from "../../services/searchService";
 import type { Course } from "../../types";
+import { getImageUrl } from "../../utils/url";
 
 function toCardCourse(course: Course) {
   const price = course.salePrice ?? course.basePrice;
@@ -15,7 +16,7 @@ function toCardCourse(course: Course) {
     reviews: course.ratingCount ?? 0,
     price,
     originalPrice: course.basePrice,
-    image: course.thumbnailUrl || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop",
+    image: getImageUrl(course.thumbnailUrl) || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop",
     discount: course.basePrice > price ? `${Math.round(((course.basePrice - price) / course.basePrice) * 100)}%` : "",
     category: course.topicId,
   };

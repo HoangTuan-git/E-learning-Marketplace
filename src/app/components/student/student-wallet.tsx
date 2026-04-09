@@ -50,7 +50,6 @@ export function StudentWallet() {
   return (
     <div>
       <h1 className="text-2xl mb-1" style={{ fontWeight: 700 }}>Ví và lịch sử giao dịch</h1>
-      <p className="text-sm text-gray-500 mb-6">Dữ liệu được đồng bộ trực tiếp từ wallet và order service</p>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Metric label="Số dư ví" value={formatPrice(balance)} />

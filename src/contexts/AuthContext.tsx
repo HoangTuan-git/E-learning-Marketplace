@@ -111,7 +111,7 @@ function buildBootstrapUser(accessToken: string, cachedUser: User | null): User 
 function saveSession(accessToken: string, refreshToken: string, user: User) {
   const normalizedUser = withNormalizedRoles(user);
   localStorage.setItem("accessToken", accessToken);
-  localStorage.setItem("refreshToken", refreshToken);
+  if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
   localStorage.setItem("authUser", JSON.stringify(normalizedUser));
 }
 
@@ -160,6 +160,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setIsLoading(false);
+
+      // Fetch fresh profile in background để lấy avatarUrl mới nhất
+      try {
+        const profile = await userService.getProfile();
+        const base = bootstrapUser ?? readCachedUser();
+        const freshUser = mergeUserProfile(profile, base);
+        setUser(freshUser);
+        localStorage.setItem("authUser", JSON.stringify(freshUser));
+      } catch { /* ignore – dùng cached user nếu lỗi */ }
     };
 
     bootstrap();
@@ -172,8 +181,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async login(email: string, password: string) {
       const result = await authService.login({ email, password });
-      saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(withNormalizedRoles(result.user));
+      localStorage.setItem("accessToken", result.accessToken);
+      localStorage.setItem("refreshToken", result.refreshToken);
+      let finalUser = withNormalizedRoles(result.user);
+      try {
+        const profile = await userService.getProfile();
+        finalUser = mergeUserProfile(profile, finalUser);
+      } catch { /* dùng user từ auth nếu lỗi */ }
+      saveSession(result.accessToken, result.refreshToken, finalUser);
+      setUser(finalUser);
     },
 
     register(email: string, password: string) {
@@ -182,8 +198,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async verifyOtp(email: string, otp: string) {
       const result = await authService.verifyRegistrationOtp({ email, otp });
-      saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(withNormalizedRoles(result.user));
+      localStorage.setItem("accessToken", result.accessToken);
+      localStorage.setItem("refreshToken", result.refreshToken);
+      let finalUser = withNormalizedRoles(result.user);
+      try {
+        const profile = await userService.getProfile();
+        finalUser = mergeUserProfile(profile, finalUser);
+      } catch { /* dùng user từ auth nếu lỗi */ }
+      saveSession(result.accessToken, result.refreshToken, finalUser);
+      setUser(finalUser);
     },
 
     async resendOtp(email: string) {
@@ -192,8 +215,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async loginWithGoogle(idToken: string) {
       const result = await authService.googleLogin({ idToken });
-      saveSession(result.accessToken, result.refreshToken, result.user);
-      setUser(withNormalizedRoles(result.user));
+      localStorage.setItem("accessToken", result.accessToken);
+      localStorage.setItem("refreshToken", result.refreshToken);
+      let finalUser = withNormalizedRoles(result.user);
+      try {
+        const profile = await userService.getProfile();
+        finalUser = mergeUserProfile(profile, finalUser);
+      } catch { /* dùng user từ auth nếu lỗi */ }
+      saveSession(result.accessToken, result.refreshToken, finalUser);
+      setUser(finalUser);
     },
 
     async forgotPassword(email: string) {
@@ -205,13 +235,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
 
     async logout() {
-      const refreshToken = localStorage.getItem("refreshToken");
-      if (refreshToken) {
-        try {
-          await authService.logout({ refreshToken });
-        } catch {
-          // Ignore network/logout failures and clear local session anyway.
-        }
+      try {
+        const rt = localStorage.getItem("refreshToken") ?? "";
+        await authService.logout({ refreshToken: rt });
+      } catch {
+        // Ignore network/logout failures and clear local session anyway.
       }
       clearSession();
       setUser(null);
@@ -222,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const cachedUser = readCachedUser();
       const mergedUser = mergeUserProfile(me, user ?? cachedUser);
       setUser(mergedUser);
-      localStorage.setItem("authUser", JSON.stringify(mergedUser));
+      saveSession(localStorage.getItem("accessToken") ?? "", localStorage.getItem("refreshToken") ?? "", mergedUser);
     },
   }), [user, isLoading]);
 

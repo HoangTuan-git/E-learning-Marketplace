@@ -14,13 +14,11 @@ function getAccessToken() {
   return localStorage.getItem("accessToken");
 }
 
-function getRefreshToken() {
-  return localStorage.getItem("refreshToken");
-}
-
 function saveTokens(tokens: AuthTokens) {
   localStorage.setItem("accessToken", tokens.accessToken);
-  localStorage.setItem("refreshToken", tokens.refreshToken);
+  if (tokens.refreshToken) {
+    localStorage.setItem("refreshToken", tokens.refreshToken);
+  }
 }
 
 function clearAuthStorage() {
@@ -30,17 +28,15 @@ function clearAuthStorage() {
 }
 
 async function refreshTokens(): Promise<AuthTokens> {
-  const refreshToken = getRefreshToken();
+  const refreshToken = localStorage.getItem("refreshToken");
   if (!refreshToken) {
-    throw new Error("Missing refresh token");
+    throw new Error("No refresh token");
   }
-
   const response = await axios.post<ApiEnvelope<AuthTokens>>(
     `${API_BASE_URL}/api/v1/auth/refresh-token`,
     { refreshToken },
     { headers: { "Content-Type": "application/json" } },
   );
-
   const tokens = response.data.data;
   saveTokens(tokens);
   return tokens;
@@ -51,7 +47,6 @@ axiosClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // Nếu data là FormData, xoá Content-Type để axios/browser tự thêm boundary
   if (config.data instanceof FormData) {
     delete config.headers["Content-Type"];
   } else if (!config.headers["Content-Type"]) {
@@ -87,22 +82,31 @@ axiosClient.interceptors.response.use(
     try {
       if (!isRefreshing) {
         isRefreshing = true;
-        refreshPromise = refreshTokens();
+        refreshPromise = refreshTokens().finally(() => {
+          isRefreshing = false;
+          refreshPromise = null;
+        });
       }
 
-      if (!refreshPromise) {
-        throw new Error("Refresh token flow not initialized");
+      const tokens = await refreshPromise!;
+
+      // FormData cannot be replayed
+      if (originalRequest.data instanceof FormData) {
+        const err = new Error("TOKEN_REFRESHED_RETRY_UPLOAD") as Error & { isTokenRefreshed: boolean };
+        err.isTokenRefreshed = true;
+        return Promise.reject(err);
       }
-      const tokens = await refreshPromise;
+
       originalRequest.headers.Authorization = `Bearer ${tokens.accessToken}`;
       return axiosClient(originalRequest);
     } catch (refreshError) {
+      const e = refreshError as Error & { isTokenRefreshed?: boolean };
+      if (e?.isTokenRefreshed) {
+        return Promise.reject(refreshError);
+      }
       clearAuthStorage();
       window.location.href = "/";
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
-      refreshPromise = null;
     }
   },
 );

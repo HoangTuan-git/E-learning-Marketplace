@@ -79,7 +79,6 @@ export function StudentLearning({ onOpenPlayer }: Props) {
   return (
     <div>
       <h1 className="mb-1 text-2xl" style={{ fontWeight: 700 }}>Bảng điều khiển học tập</h1>
-      <p className="mb-6 text-sm text-gray-500">Dữ liệu đồng bộ từ learning service</p>
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Khóa đã mua" value={stats.total} />

@@ -33,17 +33,17 @@ export function MyCoursesPage() {
         setMyCourses(response.items.map((course) => ({
           id: course.courseId,
           title: course.titleSnapshot,
-          instructor: "Giang vien",
+          instructor: "Giảng viên",
           image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400&h=250&fit=crop",
           rating: 4.5,
           progress: course.progressPercent,
           totalLessons: 100,
           completedLessons: Math.round(course.progressPercent),
-          duration: "Dang cap nhat",
+          duration: "Đang cập nhật",
           purchaseDate: new Date(course.enrolledAt).toLocaleDateString("vi-VN"),
         })));
       } catch {
-        setError("Khong the tai danh sach khoa hoc da mua.");
+        setError("Không thể tải danh sách khóa học đã mua.");
         setMyCourses([]);
       } finally {
         setLoading(false);
@@ -93,7 +93,7 @@ export function MyCoursesPage() {
       {error && <p className="text-sm text-amber-600 mb-4">{error}</p>}
 
       {loading ? (
-        <div className="text-center py-16 text-gray-400">Dang tai khoa hoc...</div>
+        <div className="text-center py-16 text-gray-400">Đang tải khóa học...</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <BookOpen size={48} className="mx-auto mb-3 opacity-40" />

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { router } from "./routes";
 import { AuthProvider } from "../contexts/AuthContext";
 import { useAuth } from "../contexts/AuthContext";
+import { Toaster } from "./components/ui/sonner";
 
 function AppWithAutoRedirect() {
   const { user, isLoading } = useAuth();
@@ -28,6 +29,7 @@ export default function App() {
   return (
     <AuthProvider>
       <AppWithAutoRedirect />
+      <Toaster richColors position="top-right" />
     </AuthProvider>
   );
 }
