@@ -54,7 +54,9 @@ function getApplicantAvatar(application: InstructorApplication): string {
   const user = asRecord(app.user);
   const profile = asRecord(app.profile);
 
+  // Check profileImageUrl first (newly uploaded image during application)
   return pickString(
+    appData.profileImageUrl,
     application.avatarUrl,
     app.avatarUrl,
     app.imageUrl,

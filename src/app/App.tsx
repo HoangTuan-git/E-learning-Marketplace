@@ -29,7 +29,7 @@ export default function App() {
   return (
     <AuthProvider>
       <AppWithAutoRedirect />
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="top-right" duration={5000} />
     </AuthProvider>
   );
 }

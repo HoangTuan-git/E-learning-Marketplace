@@ -191,11 +191,10 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                         <button
                           key={lesson._id}
                           onClick={() => setCurrentLessonId(lesson._id)}
-                          className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-gray-50 ${
-                            currentLessonId === lesson._id ? "bg-[#3dcbb1]/10" : ""
-                          }`}
+                          className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-gray-50 ${currentLessonId === lesson._id ? "bg-[#3dcbb1]/10" : ""
+                            }`}
                         >
-                          <span className="min-w-0 truncate">{lesson.title}</span>
+                          <span className="min-w-0 truncate">Bài {lesson.orderIndex + 1}: {lesson.title}</span>
                           <span className={`ml-3 text-xs ${done ? "text-green-600" : "text-gray-400"}`}>{done ? "Xong" : "Chưa học"}</span>
                         </button>
                       );

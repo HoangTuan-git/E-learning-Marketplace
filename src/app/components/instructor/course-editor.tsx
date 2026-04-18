@@ -35,7 +35,7 @@ function createEmptyCourse(): Course {
     salePrice: 0,
     sections: [],
     coupons: [],
-    status: "draft",
+    status: "DRAFT",
   };
 }
 
@@ -309,6 +309,11 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploadingThumbnail} onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
+              if (file.size > 10 * 1024 * 1024) {
+                toast.error("Ảnh thumbnail không được vượt quá 10MB.");
+                e.target.value = "";
+                return;
+              }
               setUploadingThumbnail(true);
               try {
                 const result = await courseService.uploadThumbnail(file);
@@ -529,6 +534,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                     >
                       <GripVertical size={16} className="text-gray-300 cursor-grab shrink-0" />
                       <Play size={14} className="text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-400 shrink-0">Bài {lesson.orderIndex + 1}</span>
                       <input
                         value={lesson.title}
                         onChange={(e) => updateLesson(section.id, lesson.id, { title: e.target.value })}
@@ -565,11 +571,35 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                                   onChange={async (e) => {
                                     const file = e.target.files?.[0];
                                     if (!file) return;
+                                    if (file.size > 500 * 1024 * 1024) {
+                                      toast.error("File video không được vượt quá 500MB.");
+                                      e.target.value = "";
+                                      return;
+                                    }
+
+                                    // Tự động lấy thời lượng video trước khi upload
+                                    const getVideoDuration = () => {
+                                      return new Promise<number>((resolve) => {
+                                        const video = document.createElement("video");
+                                        video.preload = "metadata";
+                                        video.onloadedmetadata = () => {
+                                          URL.revokeObjectURL(video.src);
+                                          resolve(Math.round(video.duration));
+                                        };
+                                        video.onerror = () => {
+                                          URL.revokeObjectURL(video.src);
+                                          resolve(0);
+                                        };
+                                        video.src = URL.createObjectURL(file);
+                                      });
+                                    };
+
                                     setUploadingLesson(lesson.id);
                                     try {
+                                      const duration = await getVideoDuration();
                                       const result = await courseService.uploadVideo(file);
-                                      updateLesson(section.id, lesson.id, { videoUrl: result.url });
-                                      toast.success("Upload video thành công!");
+                                      updateLesson(section.id, lesson.id, { videoUrl: result.url, durationSec: duration });
+                                      toast.success(duration > 0 ? `Upload video thành công! (${formatDuration(duration)})` : "Upload video thành công!");
                                     } catch (err: unknown) {
                                       console.error("Upload video error:", err);
                                       const isTokenRefreshed = (err as { isTokenRefreshed?: boolean })?.isTokenRefreshed;
@@ -587,8 +617,18 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                             </div>
                           </div>
                           <div>
-                            <label className="text-xs text-gray-500 block mb-1">Thời lượng (giây)</label>
-                            <input type="number" value={lesson.durationSec} onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })} className={inputCls} />
+                            <label className="text-xs text-gray-500 block mb-1 flex items-center gap-1">
+                              Thời lượng (giây)
+                              {lesson.videoUrl && !lesson.videoUrl.startsWith("http") && <span className="text-[10px] text-green-600">✓ Tự động</span>}
+                            </label>
+                            <input
+                              type="number"
+                              value={lesson.durationSec}
+                              onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })}
+                              className={`${inputCls} ${lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? "bg-gray-100 text-gray-600" : ""}`}
+                              readOnly={lesson.videoUrl && !lesson.videoUrl.startsWith("http")}
+                              placeholder="0"
+                            />
                           </div>
                         </div>
 
@@ -629,10 +669,16 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                                 >
                                   <input
                                     type="file"
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,image/*"
                                     className="hidden"
                                     onChange={async (e) => {
                                       const file = e.target.files?.[0];
                                       if (!file) return;
+                                      if (file.size > 50 * 1024 * 1024) {
+                                        toast.error("File tài liệu không được vượt quá 50MB.");
+                                        e.target.value = "";
+                                        return;
+                                      }
                                       setUploadingResource(res.id);
                                       try {
                                         const result = await courseService.uploadResource(file);
@@ -742,7 +788,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                 <div key={lesson.id} className="px-4 py-2 pl-8 flex items-center justify-between border-t border-gray-100 bg-white">
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Play size={12} />
-                    {lesson.title || "(Chưa đặt tên)"}
+                    <span>Bài {lesson.orderIndex + 1}: {lesson.title || "(Chưa đặt tên)"}</span>
                     {lesson.isPreview && <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Xem trước</span>}
                   </div>
                   <div className="flex items-center gap-3 text-xs text-gray-400">
@@ -793,7 +839,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
         )}
 
         {/* Submit */}
-        {data.status === "draft" && (
+        {data.status === "DRAFT" && (
           <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
             <Send size={18} className="text-blue-600 shrink-0" />
             <div className="flex-1">
@@ -801,9 +847,9 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
               <p className="text-xs text-gray-500">Sau khi gửi, admin sẽ xem xét và phê duyệt khoá học của bạn.</p>
             </div>
             <button
-              onClick={() => {
-                update("status", "pending");
-                onSave({ ...data, status: "pending" });
+              onClick={async () => {
+                // Pass SUBMITTED status to onSave — backend will handle the actual submit
+                await onSave({ ...data, status: "SUBMITTED" });
               }}
               disabled={saving}
               className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-blue-700 transition shrink-0 disabled:opacity-60"
@@ -813,13 +859,23 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
             </button>
           </div>
         )}
-        {data.status === "pending" && (
-          <div className="flex items-center gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-            <Clock size={18} className="text-yellow-600" />
-            <p className="text-sm text-yellow-700" style={{ fontWeight: 600 }}>Đang chờ admin duyệt...</p>
+        {data.status === "SUBMITTED" && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
+            <CheckCircle size={18} className="text-green-600 shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm text-green-700" style={{ fontWeight: 600 }}>Đã gửi duyệt thành công!</p>
+              <p className="text-xs text-green-600">Admin sẽ xem xét và phê duyệt khoá học của bạn.</p>
+            </div>
+            <button
+              onClick={onBack}
+              className="flex items-center gap-1.5 bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition shrink-0"
+              style={{ fontWeight: 600 }}
+            >
+              <ArrowLeft size={14} /> Quay lại danh sách khoá học
+            </button>
           </div>
         )}
-        {data.status === "approved" && (
+        {data.status === "PUBLISHED" && (
           <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
             <CheckCircle size={18} className="text-green-600" />
             <p className="text-sm text-green-700" style={{ fontWeight: 600 }}>Khoá học đã được duyệt!</p>

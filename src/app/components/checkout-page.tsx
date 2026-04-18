@@ -3,6 +3,7 @@ import { CreditCard, Building, Smartphone, Tag, X, Loader2 } from "lucide-react"
 import { useLayoutContext } from "./layout";
 import { useNavigate } from "react-router";
 import { formatPrice, parsePrice } from "../../utils/price";
+import { getImageUrl } from "../../utils/url";
 import { orderService } from "../../services/orderService";
 import type { CartItem } from "../../types";
 
@@ -145,8 +146,21 @@ export function CheckoutPage() {
               {loading ? (
                 <div className="text-sm text-gray-400">Dang tai don hang...</div>
               ) : items.map((c) => (
-                <div key={c.id} className="flex justify-between text-sm">
-                  <span className="text-gray-600 line-clamp-1 flex-1 mr-2">{c.titleSnapshot}</span>
+                <div key={c.id} className="flex gap-3 text-sm">
+                  <div className="w-12 h-9 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                    {c.thumbnailUrl ? (
+                      <img
+                        src={getImageUrl(c.thumbnailUrl)}
+                        alt={c.titleSnapshot}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gray-200 flex items-center justify-center">
+                        <span className="text-gray-400 text-[8px]">IMG</span>
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-gray-600 line-clamp-1 flex-1">{c.titleSnapshot}</span>
                   <span style={{ fontWeight: 600 }}>{formatPrice(c.priceSnapshot)}</span>
                 </div>
               ))}

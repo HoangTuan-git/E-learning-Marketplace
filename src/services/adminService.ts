@@ -31,11 +31,12 @@ export const adminService = {
   },
 
   async getCourseReviewDetail(courseId: string): Promise<CourseDetailResponse> {
-    // gRPC response uses 'id' instead of '_id' for sections & lessons — normalize here
+    // gRPC response uses 'id' instead of '_id' for sections, lessons, & resources — normalize here
     const raw = await axiosClient.get<CourseDetailResponse>(`/api/v1/admin/courses/${courseId}/review-detail`);
     const data = raw as unknown as Record<string, unknown>;
     interface GrpcSection { id?: string; _id?: string; sectionId?: string; courseId?: string; title: string; orderIndex: number }
     interface GrpcLesson { id?: string; _id?: string; lessonId?: string; sectionId?: string; title: string; orderIndex: number; durationSec?: number; isPreview?: boolean; videoUrl?: string }
+    interface GrpcResource { id?: string; _id?: string; resourceId?: string; lessonId?: string; title: string; type: string; url: string }
     const sections = ((data.sections || []) as GrpcSection[]).map((s) => ({
       ...s,
       _id: s._id || s.id || s.sectionId || "",
@@ -44,7 +45,11 @@ export const adminService = {
       ...l,
       _id: l._id || l.id || l.lessonId || "",
     }));
-    return { course: data.course as CourseDetailResponse["course"], sections, lessons } as CourseDetailResponse;
+    const resources = ((data.resources || []) as GrpcResource[]).map((r) => ({
+      ...r,
+      _id: r._id || r.id || r.resourceId || "",
+    }));
+    return { course: data.course as CourseDetailResponse["course"], sections, lessons, resources } as CourseDetailResponse;
   },
 
   publishCourse(courseId: string) {

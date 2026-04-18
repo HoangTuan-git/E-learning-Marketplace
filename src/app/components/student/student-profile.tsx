@@ -70,9 +70,24 @@ export function StudentProfile() {
 
       // Upload avatar nếu có ảnh mới đang chờ
       if (pendingAvatarFile) {
-        const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
-        setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
-        setPendingAvatarFile(null);
+        try {
+          const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
+          setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
+          setPendingAvatarFile(null);
+        } catch (uploadError) {
+          if (uploadError instanceof Error) {
+            if (uploadError.message.includes("401") || uploadError.message.includes("Unauthorized")) {
+              toast.error("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            } else if (uploadError.message.includes("NetworkError") || uploadError.message.includes("timeout")) {
+              toast.error("Lỗi kết nối. Vui lòng kiểm tra internet và thử lại.");
+            } else {
+              toast.error("Không thể tải lên ảnh đại diện. Vui lòng thử lại.");
+            }
+          } else {
+            toast.error("Không thể tải lên ảnh đại diện.");
+          }
+          throw uploadError;
+        }
       }
 
       const updated = await userService.updateProfile({
@@ -86,7 +101,9 @@ export function StudentProfile() {
       setTimeout(() => setSaved(false), 2000);
       try { await refreshProfile(); } catch { /* ignore sidebar refresh error */ }
     } catch {
-      toast.error("Không thể cập nhật hồ sơ. Vui lòng thử lại.");
+      if (!error) {
+        toast.error("Không thể cập nhật hồ sơ. Vui lòng thử lại.");
+      }
     } finally {
       setSaving(false);
     }

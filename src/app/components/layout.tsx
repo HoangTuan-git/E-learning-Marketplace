@@ -1,4 +1,5 @@
 import { Outlet, useNavigate, useOutletContext } from "react-router";
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { Navbar } from "./navbar";
 import { Footer } from "./footer";
@@ -13,6 +14,8 @@ export interface LayoutContext {
   user: User | null;
   openLoginModal: () => void;
   openSignupModal: (prefillEmail?: string) => void;
+  cartCount: number;
+  setCartCount: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export function useLayoutContext() {
@@ -101,6 +104,7 @@ function LayoutShell() {
         user={user}
         onLogout={handleLogout}
         cartCount={cartCount}
+        setCartCount={setCartCount}
         unreadCount={unreadCount}
       />
       <main className="flex-1">
@@ -110,6 +114,8 @@ function LayoutShell() {
             user,
             openLoginModal,
             openSignupModal,
+            cartCount,
+            setCartCount,
           } satisfies LayoutContext}
         />
       </main>
@@ -124,6 +130,7 @@ function LayoutShell() {
             setSignupPrefillEmail("");
           }}
           onSwitchMode={() => setAuthModal(authModal === "login" ? "signup" : "login")}
+          onError={(message) => toast.error(message, { duration: 5000, closeButton: true })}
           onSuccess={() => {
             setAuthModal(null);
             setSignupPrefillEmail("");
