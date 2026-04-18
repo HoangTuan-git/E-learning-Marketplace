@@ -100,6 +100,7 @@ export interface CourseDetailResponse {
   course: Course;
   sections: Section[];
   lessons: Lesson[];
+  resources?: Resource[];
 }
 
 export interface SearchParams {
@@ -117,6 +118,7 @@ export interface CartItem {
   cartId: string;
   courseId: string;
   titleSnapshot: string;
+  thumbnailUrl?: string;
   priceSnapshot: number;
   instructorId?: string;
   addedAt?: string;

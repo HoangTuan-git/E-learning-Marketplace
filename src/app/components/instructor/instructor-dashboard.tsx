@@ -94,7 +94,7 @@ export function InstructorDashboard() {
         salePrice: c.salePrice ?? 0,
         sections: editorSections,
         coupons: [],
-        status: "draft",
+        status: (c.status as Course["status"]) ?? "DRAFT",
       };
 
       toast.dismiss(tid);
@@ -123,17 +123,18 @@ export function InstructorDashboard() {
       const courseId = created.courseId;
       await saveSectionsLessons(courseId, course.sections);
       for (const coupon of course.coupons ?? []) {
-        if (coupon.code.trim()) {
+        // Only create coupons that have a valid code AND discount value > 0
+        if (coupon.code && coupon.code.trim() && coupon.discountValue > 0) {
           await courseService.createCoupon(courseId, {
-            code: coupon.code,
-            discountType: coupon.discountType,
+            code: coupon.code.trim(),
+            discountType: coupon.discountType.toUpperCase(), // PERCENT hoặc AMOUNT
             discountValue: coupon.discountValue,
             maxUses: coupon.maxUsage > 0 ? coupon.maxUsage : undefined,
             endAt: coupon.expiresAt || undefined,
           });
         }
       }
-      if (course.status === "pending") {
+      if (course.status === "SUBMITTED") {
         await courseService.submitCourse(courseId);
         toast.success("Đã nộp khoá học để duyệt!");
       } else {
@@ -262,7 +263,7 @@ export function InstructorDashboard() {
         }
       }
 
-      if (course.status === "pending") {
+      if (course.status === "SUBMITTED") {
         await courseService.submitCourse(courseId);
         toast.success("Đã nộp khoá học để duyệt!");
       } else {

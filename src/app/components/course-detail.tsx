@@ -26,7 +26,7 @@ interface DisplayCourse {
   category: string;
   duration: string;
   description: string;
-  sections: Array<{ id: string; title: string; lessons: Array<{ id: string; title: string; durationSec?: number }> }>;
+  sections: Array<{ id: string; title: string; orderIndex: number; lessons: Array<{ id: string; title: string; orderIndex: number; durationSec?: number }> }>;
 }
 
 function toDuration(totalSec?: number) {
@@ -44,7 +44,7 @@ function formatReviewDate(date: string) {
 export function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isLoggedIn, openLoginModal } = useLayoutContext();
+  const { isLoggedIn, openLoginModal, setCartCount } = useLayoutContext();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -90,6 +90,7 @@ export function CourseDetail() {
             .map((section) => ({
               id: section._id,
               title: section.title,
+              orderIndex: section.orderIndex,
               lessons: detail.lessons
                 .filter((lesson) => lesson.sectionId === section._id)
                 .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -97,6 +98,7 @@ export function CourseDetail() {
                   id: lesson._id,
                   title: lesson.title,
                   durationSec: lesson.durationSec,
+                  orderIndex: lesson.orderIndex,
                 })),
             })),
         };
@@ -188,7 +190,8 @@ export function CourseDetail() {
     try {
       await orderService.addToCart(course.id);
       toast.success("Đã thêm vào giỏ hàng!");
-      navigate("/cart");
+      // Cập nhật số lượng trên navbar
+      setCartCount(prev => prev + 1);
     } catch {
       toast.error("Không thể thêm vào giỏ hàng. Vui lòng thử lại.");
     }
@@ -278,20 +281,26 @@ export function CourseDetail() {
               <p className="text-sm text-gray-500">Chưa có thông tin chương/bài học.</p>
             ) : (
               <div className="space-y-3">
-                {course.sections.map((section) => (
-                  <div key={section.id} className="border rounded-lg p-4">
-                    <p className="text-sm mb-2" style={{ fontWeight: 600 }}>{section.title}</p>
-                    <div className="space-y-1.5">
-                      {section.lessons.map((lesson) => (
-                        <div key={lesson.id} className="text-sm text-gray-600 flex items-center gap-2">
-                          <Play size={12} className="text-gray-400" />
-                          <span>{lesson.title}</span>
-                          <span className="text-xs text-gray-400 ml-auto">{lesson.durationSec ? `${Math.round(lesson.durationSec / 60)} phút` : ""}</span>
-                        </div>
-                      ))}
+                {course.sections
+                  .slice()
+                  .sort((a, b) => a.orderIndex - b.orderIndex)
+                  .map((section) => (
+                    <div key={section.id} className="border rounded-lg p-4">
+                      <p className="text-sm mb-2" style={{ fontWeight: 600 }}>Chương {section.orderIndex + 1}: {section.title || "(Chưa đặt tên)"}</p>
+                      <div className="space-y-1.5">
+                        {section.lessons
+                          .slice()
+                          .sort((a, b) => a.orderIndex - b.orderIndex)
+                          .map((lesson) => (
+                            <div key={lesson.id} className="text-sm text-gray-600 flex items-center gap-2">
+                              <Play size={12} className="text-gray-400" />
+                              <span>Bài {lesson.orderIndex + 1}: {lesson.title || "(Chưa đặt tên)"}</span>
+                              <span className="text-xs text-gray-400 ml-auto">{lesson.durationSec ? `${Math.round(lesson.durationSec / 60)} phút` : ""}</span>
+                            </div>
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
           </div>

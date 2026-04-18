@@ -13,6 +13,7 @@ interface NavbarProps {
   user?: User | null;
   onLogout?: () => void | Promise<void>;
   cartCount?: number;
+  setCartCount?: React.Dispatch<React.SetStateAction<number>>;
   unreadCount?: number;
 }
 
@@ -33,7 +34,7 @@ function getDisplayName(user?: User | null): string {
   return "Nguoi dung";
 }
 
-export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, onLogout, cartCount = 0, unreadCount = 0 }: NavbarProps) {
+export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, onLogout, cartCount = 0, setCartCount, unreadCount = 0 }: NavbarProps) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [showMenu, setShowMenu] = useState(false);
@@ -201,7 +202,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
             </Link>
           )}
 
-          <Link to="/cart" className="relative flex items-center">
+          <Link to="/cart" className="relative flex items-center" onClick={() => setCartCount?.(0)}>
             <ShoppingCart size={22} />
             {cartCount > 0 && (
               <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
@@ -325,7 +326,7 @@ export function Navbar({ onLoginClick, onSignupClick, isLoggedIn = false, user, 
       {mobileOpen && (
         <div className="md:hidden bg-[#123f36] border-t border-[#2d6a5e] px-4 py-4 space-y-3 text-[#d6efe6]">
           <Link to="/become-instructor" className="block text-sm">Trở thành giảng viên</Link>
-          <Link to="/cart" className="block text-sm">Giỏ hàng {cartCount > 0 && `(${cartCount})`}</Link>
+          <Link to="/cart" className="block text-sm" onClick={() => setCartCount?.(0)}>Giỏ hàng {cartCount > 0 && `(${cartCount})`}</Link>
           {!isLoggedIn && (
             <div className="flex gap-2">
               <button onClick={onLoginClick} className="px-4 py-1.5 border border-[#5f988b] rounded text-sm text-[#e7f5ef]">Đăng nhập</button>

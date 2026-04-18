@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
-import type { ApiEnvelope, AuthTokens } from "../types";
+import type { ApiEnvelope } from "../types";
+import { getAccessToken, getRefreshToken, saveTokens, clearAuthStorage, ensureTokenFresh } from "../utils/tokenManager";
 
 const API_BASE_URL = (import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL || "http://localhost:3000";
 
@@ -7,39 +8,16 @@ const axiosClient = axios.create({
   baseURL: API_BASE_URL,
 });
 
-let isRefreshing = false;
-let refreshPromise: Promise<AuthTokens> | null = null;
-
-function getAccessToken() {
-  return localStorage.getItem("accessToken");
-}
-
-function saveTokens(tokens: AuthTokens) {
-  localStorage.setItem("accessToken", tokens.accessToken);
-  if (tokens.refreshToken) {
-    localStorage.setItem("refreshToken", tokens.refreshToken);
+/**
+ * Clone request body - especially for FormData
+ * FormData.entries() allows rebuild after consumption
+ */
+function cloneFormData(formData: FormData): FormData {
+  const cloned = new FormData();
+  for (const [key, value] of formData.entries()) {
+    cloned.append(key, value);
   }
-}
-
-function clearAuthStorage() {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("authUser");
-}
-
-async function refreshTokens(): Promise<AuthTokens> {
-  const refreshToken = localStorage.getItem("refreshToken");
-  if (!refreshToken) {
-    throw new Error("No refresh token");
-  }
-  const response = await axios.post<ApiEnvelope<AuthTokens>>(
-    `${API_BASE_URL}/api/v1/auth/refresh-token`,
-    { refreshToken },
-    { headers: { "Content-Type": "application/json" } },
-  );
-  const tokens = response.data.data;
-  saveTokens(tokens);
-  return tokens;
+  return cloned;
 }
 
 axiosClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -80,33 +58,20 @@ axiosClient.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      if (!isRefreshing) {
-        isRefreshing = true;
-        refreshPromise = refreshTokens().finally(() => {
-          isRefreshing = false;
-          refreshPromise = null;
-        });
-      }
+      // Use shared token manager - prevents race conditions
+      const tokens = await ensureTokenFresh();
 
-      const tokens = await refreshPromise!;
-
-      // FormData cannot be replayed
+      // FormData CAN be retried - clone it to use fresh body
       if (originalRequest.data instanceof FormData) {
-        const err = new Error("TOKEN_REFRESHED_RETRY_UPLOAD") as Error & { isTokenRefreshed: boolean };
-        err.isTokenRefreshed = true;
-        return Promise.reject(err);
+        originalRequest.data = cloneFormData(originalRequest.data);
       }
 
       originalRequest.headers.Authorization = `Bearer ${tokens.accessToken}`;
       return axiosClient(originalRequest);
-    } catch (refreshError) {
-      const e = refreshError as Error & { isTokenRefreshed?: boolean };
-      if (e?.isTokenRefreshed) {
-        return Promise.reject(refreshError);
-      }
+    } catch (_refreshError) {
       clearAuthStorage();
       window.location.href = "/";
-      return Promise.reject(refreshError);
+      return Promise.reject(error);
     }
   },
 );

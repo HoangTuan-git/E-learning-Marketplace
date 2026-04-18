@@ -9,9 +9,10 @@ interface AuthModalProps {
   onClose: () => void;
   onSwitchMode: () => void;
   onSuccess?: () => void;
+  onError?: (message: string) => void;
 }
 
-export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess }: AuthModalProps) {
+export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess, onError }: AuthModalProps) {
   const { login, register, verifyOtp, resendOtp, forgotPassword, loginWithGoogle } = useAuth();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const [form] = Form.useForm();
@@ -43,7 +44,7 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
 
       const { credential } = event.data;
       if (!credential) {
-        messageApi.error("Không nhận được Google ID token. Vui lòng thử lại.");
+        toast.error("Không nhận được Google ID token. Vui lòng thử lại.");
         setIsLoading(false);
         return;
       }
@@ -54,7 +55,9 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
         messageApi.success("Đăng nhập Google thành công.");
         onSuccess?.();
       } catch (err: unknown) {
-        messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.");
+        const errorMessage = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể đăng nhập với Google.";
+        onClose();
+        onError?.(errorMessage);
       } finally {
         setIsLoading(false);
       }
@@ -66,7 +69,7 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
 
   const handleGoogleLogin = () => {
     if (!googleClientId) {
-      messageApi.error("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
+      toast.error("Thiếu cấu hình Google Client ID. Vui lòng kiểm tra VITE_GOOGLE_CLIENT_ID.");
       return;
     }
 
@@ -100,12 +103,15 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
       if (step === "forgot") {
         await forgotPassword(values.email);
         messageApi.success("Đã gửi hướng dẫn đặt lại mật khẩu (nếu email tồn tại).");
+        setIsLoading(false);
+        onClose();
         return;
       }
 
       if (step === "otp") {
         await verifyOtp(values.email, values.otp || "");
         messageApi.success("Xác thực OTP thành công.");
+        setIsLoading(false);
         onSuccess?.();
         return;
       }
@@ -115,23 +121,27 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
         setStep("otp");
         messageApi.success(result.message || "OTP đã được gửi tới email của bạn.");
         form.setFieldsValue({ email: values.email, otp: "" });
+        setIsLoading(false);
         return;
       }
 
       await login(values.email, values.password || "");
       messageApi.success("Đăng nhập thành công.");
+      setIsLoading(false);
       onSuccess?.();
     } catch (err: unknown) {
-      messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể thực hiện yêu cầu. Vui lòng thử lại.");
-    } finally {
-      setIsLoading(false);
+      const errorMessage = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message
+        || "Email hoặc mật khẩu không đúng. Vui lòng thử lại.";
+
+      onClose();
+      onError?.(errorMessage);
     }
   };
 
   const handleResendOtp = async () => {
     const email = form.getFieldValue("email");
     if (!email) {
-      messageApi.error("Vui lòng nhập email trước khi gửi lại OTP.");
+      toast.error("Vui lòng nhập email trước khi gửi lại OTP.");
       return;
     }
     setIsLoading(true);
@@ -139,9 +149,9 @@ export function AuthModal({ mode, initialEmail, onClose, onSwitchMode, onSuccess
       await resendOtp(email);
       messageApi.success("Đã gửi lại OTP tới email.");
     } catch (err: unknown) {
-      messageApi.error((err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể gửi lại OTP.");
-    } finally {
-      setIsLoading(false);
+      const errorMessage = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || "Không thể gửi lại OTP.";
+      onError?.(errorMessage);
+      onClose();
     }
   };
 

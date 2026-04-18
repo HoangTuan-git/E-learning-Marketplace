@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { BookOpen, CheckCircle2, Clock, FileText, FileWarning, Loader2, Play, ChevronDown, ChevronUp } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, FileText, FileWarning, Loader2, Play, ChevronDown, ChevronUp, Paperclip } from "lucide-react";
+import { toast } from "sonner";
 import { adminService } from "../../../services/adminService";
 import { formatPrice } from "../../../utils/price";
 import { getImageUrl, getMediaUrl } from "../../../utils/url";
@@ -62,22 +63,36 @@ export function AdminCourses() {
   };
 
   const handlePublish = async (courseId: string) => {
+    setActingCourseId(courseId);
     try {
-      setActingCourseId(courseId);
-      await adminService.publishCourse(courseId);
+      await Promise.race([
+        adminService.publishCourse(courseId),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 30000)),
+      ]);
+      toast.success("Đã xuất bản khoá học thành công!");
       setSelected(null);
       await loadCourses();
+    } catch (err: unknown) {
+      const isTimeout = (err as Error)?.message === 'TIMEOUT';
+      toast.error(isTimeout ? "Yêu cầu hết thời gian. Vui lòng thử lại." : "Không thể xuất bản khoá học. Vui lòng thử lại.");
     } finally {
       setActingCourseId(null);
     }
   };
 
   const handleNeedsFixes = async (courseId: string) => {
+    setActingCourseId(courseId);
     try {
-      setActingCourseId(courseId);
-      await adminService.needsFixes(courseId);
+      await Promise.race([
+        adminService.needsFixes(courseId),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 30000)),
+      ]);
+      toast.success("Đã trả về cho giảng viên sửa!");
       setSelected(null);
       await loadCourses();
+    } catch (err: unknown) {
+      const isTimeout = (err as Error)?.message === 'TIMEOUT';
+      toast.error(isTimeout ? "Yêu cầu hết thời gian. Vui lòng thử lại." : "Không thể trả về. Vui lòng thử lại.");
     } finally {
       setActingCourseId(null);
     }
@@ -171,6 +186,9 @@ export function AdminCourses() {
                     const isExpanded = expandedLessonId === lesson._id;
                     const videoSrc = lesson.videoUrl ? getMediaUrl(lesson.videoUrl) : "";
                     const isLocalVideo = lesson.videoUrl && !lesson.videoUrl.startsWith("http");
+                    const lessonResources = (selected.resources || []).filter(
+                      (r) => r.lessonId === lesson._id || r.lessonId === lesson.lessonId
+                    );
                     return (
                       <div key={lesson._id} className="border-t border-gray-100">
                         <button
@@ -179,7 +197,7 @@ export function AdminCourses() {
                         >
                           <div className="flex items-center gap-2 text-sm text-gray-600">
                             <Play size={12} />
-                            {lesson.title}
+                            <span>Bài {lesson.orderIndex + 1}: {lesson.title}</span>
                             {lesson.isPreview && (
                               <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Xem trước</span>
                             )}
@@ -191,21 +209,53 @@ export function AdminCourses() {
                             {lesson.videoUrl && (
                               <span className="flex items-center gap-1 text-blue-500"><FileText size={11} />Video</span>
                             )}
+                            {lessonResources.length > 0 && (
+                              <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded flex items-center gap-1">
+                                <Paperclip size={10} /> {lessonResources.length} tài liệu
+                              </span>
+                            )}
                             {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                           </div>
                         </button>
-                        {isExpanded && lesson.videoUrl && (
+                        {isExpanded && (lesson.videoUrl || lessonResources.length > 0) && (
                           <div className="px-8 py-4 bg-gray-50">
-                            {isLocalVideo ? (
-                              <video controls className="w-full max-w-2xl rounded-lg border" preload="metadata">
-                                <source src={videoSrc} />
-                                Trình duyệt không hỗ trợ phát video.
-                              </video>
-                            ) : (
-                              <div className="text-sm text-gray-600">
-                                <a href={videoSrc} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1">
-                                  <Play size={14} /> Xem video: {lesson.videoUrl}
-                                </a>
+                            {lesson.videoUrl && (
+                              <div className="mb-4">
+                                {isLocalVideo ? (
+                                  <video controls className="w-full max-w-2xl rounded-lg border" preload="metadata">
+                                    <source src={videoSrc} />
+                                    Trình duyệt không hỗ trợ phát video.
+                                  </video>
+                                ) : (
+                                  <div className="text-sm text-gray-600">
+                                    <a href={videoSrc} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1">
+                                      <Play size={14} /> Xem video: {lesson.videoUrl}
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {lessonResources.length > 0 && (
+                              <div>
+                                <h4 className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
+                                  <Paperclip size={13} /> Tài liệu đính kèm
+                                </h4>
+                                <div className="space-y-2">
+                                  {lessonResources.map((res) => (
+                                    <div key={res._id || res.resourceId} className="flex items-center gap-2 p-2 bg-white rounded border text-xs">
+                                      <FileText size={14} className="text-gray-500" />
+                                      <span className="flex-1 text-gray-700">{res.title || "Tài liệu không tên"}</span>
+                                      <a
+                                        href={getMediaUrl(res.url)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-blue-600 hover:underline text-xs"
+                                      >
+                                        Tải về
+                                      </a>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             )}
                           </div>
@@ -221,26 +271,36 @@ export function AdminCourses() {
             })}
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-2">
-          <button
-            onClick={() => { void handleNeedsFixes(selected.course.courseId); }}
-            disabled={isActing}
-            className="rounded-lg border border-orange-200 px-4 py-2 text-sm text-orange-700 hover:bg-orange-50 disabled:opacity-50"
-            style={{ fontWeight: 600 }}
-          >
-            Yêu cầu sửa
-          </button>
-          <button
-            onClick={() => { void handlePublish(selected.course.courseId); }}
-            disabled={isActing}
-            className="rounded-lg bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
-            style={{ fontWeight: 600 }}
-          >
-            {isActing ? <Loader2 size={14} className="animate-spin inline mr-1" /> : null}
-            Duyệt xuất bản
-          </button>
-        </div>
+        {/* Actions - only show for SUBMITTED or NEEDS_FIXES */}
+        {(c.status === "SUBMITTED" || c.status === "NEEDS_FIXES") && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => { void handleNeedsFixes(selected.course.courseId); }}
+              disabled={isActing}
+              className="rounded-lg border border-orange-200 px-4 py-2 text-sm text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+              style={{ fontWeight: 600 }}
+            >
+              Yêu cầu sửa
+            </button>
+            <button
+              onClick={() => { void handlePublish(selected.course.courseId); }}
+              disabled={isActing}
+              className="rounded-lg bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
+              style={{ fontWeight: 600 }}
+            >
+              {isActing ? <Loader2 size={14} className="animate-spin inline mr-1" /> : null}
+              Duyệt xuất bản
+            </button>
+          </div>
+        )}
+
+        {/* Published status indicator */}
+        {c.status === "PUBLISHED" && (
+          <div className="flex items-center gap-2 p-4 bg-green-50 border border-green-200 rounded-xl">
+            <CheckCircle2 size={18} className="text-green-600" />
+            <p className="text-sm text-green-700" style={{ fontWeight: 600 }}>Khoá học đã được xuất bản và đang hoạt động.</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -286,23 +346,42 @@ export function AdminCourses() {
         <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400">Không có khóa học nào.</div>
       ) : (
         <div className="space-y-3">
-          {courses.map((course) => (
-            <button
-              key={course.courseId}
-              onClick={() => {
-                void loadCourseDetail(course.courseId);
-              }}
-              className="w-full rounded-xl border bg-white p-4 text-left hover:shadow-sm"
-            >
-              <p className="text-sm" style={{ fontWeight: 700 }}>{course.title}</p>
-              <p className="mt-1 text-xs text-gray-500">{course.instructorName || "Chưa cập nhật giảng viên"}</p>
-              <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
-                <span>{course.totalSections || 0} chương</span>
-                <span>{course.totalLessons || 0} bài học</span>
-                <span>{formatPrice(course.salePrice || course.basePrice || 0)}</span>
-              </div>
-            </button>
-          ))}
+          {courses.map((course) => {
+            // Normalize status to uppercase to handle gRPC lowercase
+            const statusUpper = (course.status || "").toUpperCase();
+            const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
+              SUBMITTED: { label: "Chờ duyệt", color: "text-blue-700", bg: "bg-blue-100" },
+              NEEDS_FIXES: { label: "Cần sửa", color: "text-orange-700", bg: "bg-orange-100" },
+              PUBLISHED: { label: "Đã công bố", color: "text-green-700", bg: "bg-green-100" },
+              DRAFT: { label: "Nháp", color: "text-gray-700", bg: "bg-gray-100" },
+            };
+            const badge = statusConfig[statusUpper] || null;
+
+            return (
+              <button
+                key={course.courseId}
+                onClick={() => {
+                  void loadCourseDetail(course.courseId);
+                }}
+                className="w-full rounded-xl border bg-white p-4 text-left hover:shadow-sm relative"
+              >
+                {/* Status badge */}
+                {badge && (
+                  <span className={`absolute top-3 right-3 text-xs px-2.5 py-1 rounded-full font-semibold ${badge.bg} ${badge.color}`}>
+                    {badge.label}
+                  </span>
+                )}
+
+                <p className="text-sm pr-24" style={{ fontWeight: 700 }}>{course.title}</p>
+                <p className="mt-1 text-xs text-gray-500">{course.instructorName || "Chưa cập nhật giảng viên"}</p>
+                <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
+                  <span>{course.totalSections || 0} chương</span>
+                  <span>{course.totalLessons || 0} bài học</span>
+                  <span>{formatPrice(course.salePrice || course.basePrice || 0)}</span>
+                </div>
+              </button>
+            );
+          })}
           {detailLoading ? <p className="text-xs text-gray-500">Đang tải chi tiết khóa học...</p> : null}
         </div>
       )}
