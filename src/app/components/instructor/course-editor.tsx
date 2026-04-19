@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowLeft, ArrowRight, Plus, Trash2, GripVertical, ChevronDown, ChevronUp,
   Eye, EyeOff, Link as LinkIcon, FileText, X, Send, Play, BookOpen, Clock,
@@ -7,12 +7,15 @@ import {
 import type { Course, Section, Lesson, Resource, Coupon } from "./instructor-types";
 import { generateId, topicOptions, formatDuration } from "./instructor-types";
 import { formatPrice } from "../../../utils/price";
+import { getImageUrl } from "../../../utils/url";
 import { courseService } from "../../../services/courseService";
+import { toast } from "sonner";
 
 type Step = "info" | "sections" | "preview";
 
 interface Props {
   course?: Course;
+  saving?: boolean;
   onSave: (course: Course) => void;
   onBack: () => void;
 }
@@ -32,15 +35,42 @@ function createEmptyCourse(): Course {
     salePrice: 0,
     sections: [],
     coupons: [],
-    status: "draft",
+    status: "DRAFT",
   };
 }
 
-export function CourseEditor({ course, onSave, onBack }: Props) {
+function PriceInput({ value, onChange, className }: { value: number; onChange: (v: number) => void; className: string }) {
+  const fmt = (n: number) => (n === 0 ? "" : n.toLocaleString("vi-VN"));
+  const [display, setDisplay] = useState(fmt(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDisplay(fmt(value));
+  }, [value, focused]);
+  return (
+    <input
+      type="text"
+      className={className}
+      value={display}
+      placeholder="0"
+      onFocus={() => { setFocused(true); setDisplay(value === 0 ? "" : String(value)); }}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, "");
+        setDisplay(digits);
+        onChange(digits ? Number(digits) : 0);
+      }}
+      onBlur={() => { setFocused(false); setDisplay(fmt(value)); }}
+    />
+  );
+}
+
+export function CourseEditor({ course, saving = false, onSave, onBack }: Props) {
   const [data, setData] = useState<Course>(course ?? createEmptyCourse());
   const [step, setStep] = useState<Step>("info");
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [expandedLesson, setExpandedLesson] = useState<string | null>(null);
+  const [uploadingLesson, setUploadingLesson] = useState<string | null>(null);
+  const [uploadingResource, setUploadingResource] = useState<string | null>(null);
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [dragItem, setDragItem] = useState<{ type: "section" | "lesson"; id: string; parentId?: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [persistedCourseId, setPersistedCourseId] = useState<string | null>(course?.id ?? null);
@@ -332,10 +362,6 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
         <input value={data.title} onChange={(e) => updateSlug(e.target.value)} className={inputCls} placeholder="VD: Khoá học React từ cơ bản đến nâng cao" />
       </div>
       <div>
-        <label className="text-xs text-gray-500 block mb-1">Slug (tự tạo)</label>
-        <input value={data.slug} readOnly className={`${inputCls} bg-gray-50 text-gray-400`} />
-      </div>
-      <div>
         <label className="text-xs text-gray-500 block mb-1">Mô tả khoá học</label>
         <textarea value={data.description} onChange={(e) => update("description", e.target.value)} rows={4} className={`${inputCls} resize-none`} placeholder="Mô tả chi tiết về khoá học..." />
       </div>
@@ -359,25 +385,46 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500 block mb-1">Ảnh thumbnail (URL)</label>
-          <div className="flex gap-2">
-            <input value={data.thumbnailUrl} onChange={(e) => update("thumbnailUrl", e.target.value)} className={inputCls} placeholder="https://..." />
-          </div>
+          <label className="text-xs text-gray-500 block mb-1">Ảnh thumbnail</label>
+          <label className={`flex items-center justify-center gap-2 border-2 border-dashed rounded-lg px-3 py-2 text-xs cursor-pointer transition hover:border-[#3dcbb1] hover:bg-[#3dcbb1]/5 ${uploadingThumbnail ? "opacity-60 pointer-events-none" : ""} ${data.thumbnailUrl ? "border-green-300 bg-green-50 text-green-700" : "border-gray-300 text-gray-400"}`}>
+            <ImageIcon size={14} />
+            {uploadingThumbnail ? "Đang upload..." : data.thumbnailUrl ? `✓ ${data.thumbnailUrl.split("/").pop()}` : "Chọn ảnh thumbnail"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploadingThumbnail} onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (file.size > 10 * 1024 * 1024) {
+                toast.error("Ảnh thumbnail không được vượt quá 10MB.");
+                e.target.value = "";
+                return;
+              }
+              setUploadingThumbnail(true);
+              try {
+                const result = await courseService.uploadThumbnail(file);
+                update("thumbnailUrl", result.url);
+              } catch (err: unknown) {
+                const isTokenRefreshed = (err as { isTokenRefreshed?: boolean })?.isTokenRefreshed;
+                toast.error(isTokenRefreshed ? "Phiên đăng nhập vừa được làm mới. Vui lòng chọn lại ảnh." : "Upload thumbnail thất bại.");
+              } finally {
+                setUploadingThumbnail(false);
+                e.target.value = "";
+              }
+            }} />
+          </label>
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Giá gốc (VND)</label>
-          <input type="number" {...numInputProps(data.basePrice, (v) => update("basePrice", v))} className={inputCls} />
+          <PriceInput value={data.basePrice} onChange={(v) => update("basePrice", v)} className={inputCls} />
         </div>
         <div>
           <label className="text-xs text-gray-500 block mb-1">Giá khuyến mãi (VND)</label>
-          <input type="number" {...numInputProps(data.salePrice, (v) => update("salePrice", v))} className={inputCls} />
+          <PriceInput value={data.salePrice} onChange={(v) => update("salePrice", v)} className={inputCls} />
         </div>
       </div>
 
       {data.thumbnailUrl && (
         <div>
           <label className="text-xs text-gray-500 block mb-1">Xem trước thumbnail</label>
-          <img src={data.thumbnailUrl} alt="thumbnail" className="w-64 h-36 object-cover rounded-lg border" />
+          <img src={getImageUrl(data.thumbnailUrl) || data.thumbnailUrl} alt="thumbnail" className="w-64 h-36 object-cover rounded-lg border" />
         </div>
       )}
 
@@ -570,6 +617,7 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
                     >
                       <GripVertical size={16} className="text-gray-300 cursor-grab shrink-0" />
                       <Play size={14} className="text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-400 shrink-0">Bài {lesson.orderIndex + 1}</span>
                       <input
                         value={lesson.title}
                         onChange={(e) => updateLesson(section.id, lesson.id, { title: e.target.value })}
@@ -596,12 +644,74 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
                       <div className="ml-8 mt-2 mb-3 p-4 border rounded-lg bg-gray-50 space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
-                            <label className="text-xs text-gray-500 block mb-1">URL Video</label>
-                            <input value={lesson.videoUrl} onChange={(e) => updateLesson(section.id, lesson.id, { videoUrl: e.target.value })} className={inputCls} placeholder="https://..." />
+                            <label className="text-xs text-gray-500 block mb-1">Video bài học</label>
+                            <div className="space-y-1.5">
+                              <label className={`flex items-center justify-center gap-2 border-2 border-dashed rounded-lg px-3 py-2 text-xs cursor-pointer transition hover:border-[#3dcbb1] hover:bg-[#3dcbb1]/5 ${uploadingLesson === lesson.id ? "opacity-60 pointer-events-none" : ""} ${lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? "border-green-300 bg-green-50 text-green-700" : "border-gray-300 text-gray-400"}`}>
+                                <input
+                                  type="file"
+                                  accept="video/mp4,video/webm,video/mov,video/avi,video/mkv"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    if (file.size > 500 * 1024 * 1024) {
+                                      toast.error("File video không được vượt quá 500MB.");
+                                      e.target.value = "";
+                                      return;
+                                    }
+
+                                    // Tự động lấy thời lượng video trước khi upload
+                                    const getVideoDuration = () => {
+                                      return new Promise<number>((resolve) => {
+                                        const video = document.createElement("video");
+                                        video.preload = "metadata";
+                                        video.onloadedmetadata = () => {
+                                          URL.revokeObjectURL(video.src);
+                                          resolve(Math.round(video.duration));
+                                        };
+                                        video.onerror = () => {
+                                          URL.revokeObjectURL(video.src);
+                                          resolve(0);
+                                        };
+                                        video.src = URL.createObjectURL(file);
+                                      });
+                                    };
+
+                                    setUploadingLesson(lesson.id);
+                                    try {
+                                      const duration = await getVideoDuration();
+                                      const result = await courseService.uploadVideo(file);
+                                      updateLesson(section.id, lesson.id, { videoUrl: result.url, durationSec: duration });
+                                      toast.success(duration > 0 ? `Upload video thành công! (${formatDuration(duration)})` : "Upload video thành công!");
+                                    } catch (err: unknown) {
+                                      console.error("Upload video error:", err);
+                                      const isTokenRefreshed = (err as { isTokenRefreshed?: boolean })?.isTokenRefreshed;
+                                      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+                                      toast.error(isTokenRefreshed ? "Phiên đăng nhập vừa được làm mới. Vui lòng chọn lại file video." : msg ? `Upload thất bại: ${msg}` : "Upload video thất bại.");
+                                    } finally {
+                                      setUploadingLesson(null);
+                                      e.target.value = "";
+                                    }
+                                  }}
+                                />
+                                {uploadingLesson === lesson.id ? "Đang upload..." : lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? `✓ ${lesson.videoUrl.split("/").pop()}` : "Chọn file video"}
+                              </label>
+                              <input value={lesson.videoUrl} onChange={(e) => updateLesson(section.id, lesson.id, { videoUrl: e.target.value })} className={inputCls} placeholder="Hoặc nhập URL (YouTube, Vimeo...)" />
+                            </div>
                           </div>
                           <div>
-                            <label className="text-xs text-gray-500 block mb-1">Thời lượng (giây)</label>
-                            <input type="number" value={lesson.durationSec} onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })} className={inputCls} />
+                            <label className="text-xs text-gray-500 block mb-1 flex items-center gap-1">
+                              Thời lượng (giây)
+                              {lesson.videoUrl && !lesson.videoUrl.startsWith("http") && <span className="text-[10px] text-green-600">✓ Tự động</span>}
+                            </label>
+                            <input
+                              type="number"
+                              value={lesson.durationSec}
+                              onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })}
+                              className={`${inputCls} ${lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? "bg-gray-100 text-gray-600" : ""}`}
+                              readOnly={lesson.videoUrl && !lesson.videoUrl.startsWith("http")}
+                              placeholder="0"
+                            />
                           </div>
                         </div>
 
@@ -638,31 +748,35 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
                                 />
                               ) : (
                                 <label
-                                  className={`flex-1 border-2 border-dashed rounded px-3 py-1.5 text-xs cursor-pointer text-center transition hover:border-[#3dcbb1] hover:bg-[#3dcbb1]/5 ${res.url ? "border-green-300 bg-green-50 text-green-700" : "border-gray-300 text-gray-400"}`}
-                                  onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("border-[#3dcbb1]", "bg-[#3dcbb1]/10"); }}
-                                  onDragLeave={(e) => { e.currentTarget.classList.remove("border-[#3dcbb1]", "bg-[#3dcbb1]/10"); }}
-                                  onDrop={(e) => {
-                                    e.preventDefault();
-                                    e.currentTarget.classList.remove("border-[#3dcbb1]", "bg-[#3dcbb1]/10");
-                                    const file = e.dataTransfer.files[0];
-                                    if (file) {
-                                      const fakeUrl = URL.createObjectURL(file);
-                                      updateResource(section.id, lesson.id, res.id, { url: fakeUrl, name: res.name || file.name });
-                                    }
-                                  }}
+                                  className={`flex-1 border-2 border-dashed rounded px-3 py-1.5 text-xs cursor-pointer text-center transition hover:border-[#3dcbb1] hover:bg-[#3dcbb1]/5 ${uploadingResource === res.id ? "opacity-60 pointer-events-none" : ""} ${res.url ? "border-green-300 bg-green-50 text-green-700" : "border-gray-300 text-gray-400"}`}
                                 >
                                   <input
                                     type="file"
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,image/*"
                                     className="hidden"
-                                    onChange={(e) => {
+                                    onChange={async (e) => {
                                       const file = e.target.files?.[0];
-                                      if (file) {
-                                        const fakeUrl = URL.createObjectURL(file);
-                                        updateResource(section.id, lesson.id, res.id, { url: fakeUrl, name: res.name || file.name });
+                                      if (!file) return;
+                                      if (file.size > 50 * 1024 * 1024) {
+                                        toast.error("File tài liệu không được vượt quá 50MB.");
+                                        e.target.value = "";
+                                        return;
+                                      }
+                                      setUploadingResource(res.id);
+                                      try {
+                                        const result = await courseService.uploadResource(file);
+                                        updateResource(section.id, lesson.id, res.id, { url: result.url, name: res.name || file.name });
+                                        toast.success("Upload tài liệu thành công!");
+                                      } catch (err: unknown) {
+                                        const isTokenRefreshed = (err as { isTokenRefreshed?: boolean })?.isTokenRefreshed;
+                                        toast.error(isTokenRefreshed ? "Phiên đăng nhập vừa được làm mới. Vui lòng chọn lại file." : "Upload tài liệu thất bại.");
+                                      } finally {
+                                        setUploadingResource(null);
+                                        e.target.value = "";
                                       }
                                     }}
                                   />
-                                  {res.url ? `✓ ${res.name || "Đã chọn file"}` : "Kéo thả file vào đây hoặc bấm chọn"}
+                                  {uploadingResource === res.id ? "Đang upload..." : res.url ? `✓ ${res.name || "Đã chọn file"}` : "Bấm để chọn file"}
                                 </label>
                               )}
                               <button onClick={() => removeResource(section.id, lesson.id, res.id)} className="text-red-400 hover:text-red-500">
@@ -736,7 +850,7 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
         {data.thumbnailUrl && (
           <div className="mb-6">
             <h3 className="text-sm mb-2" style={{ fontWeight: 600 }}>Thumbnail</h3>
-            <img src={data.thumbnailUrl} alt="thumbnail" className="w-80 h-44 object-cover rounded-lg border" />
+            <img src={getImageUrl(data.thumbnailUrl) || data.thumbnailUrl} alt="thumbnail" className="w-80 h-44 object-cover rounded-lg border" />
           </div>
         )}
 
@@ -757,7 +871,7 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
                 <div key={lesson.id} className="px-4 py-2 pl-8 flex items-center justify-between border-t border-gray-100 bg-white">
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Play size={12} />
-                    {lesson.title || "(Chưa đặt tên)"}
+                    <span>Bài {lesson.orderIndex + 1}: {lesson.title || "(Chưa đặt tên)"}</span>
                     {lesson.isPreview && <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">Xem trước</span>}
                   </div>
                   <div className="flex items-center gap-3 text-xs text-gray-400">
@@ -808,7 +922,7 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
         )}
 
         {/* Submit */}
-        {data.status === "draft" && (
+        {data.status === "DRAFT" && (
           <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
             <Send size={18} className="text-blue-600 shrink-0" />
             <div className="flex-1">
@@ -816,24 +930,35 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
               <p className="text-xs text-gray-500">Sau khi gửi, admin sẽ xem xét và phê duyệt khoá học của bạn.</p>
             </div>
             <button
-              onClick={() => {
-                void submitForReview();
+              onClick={async () => {
+                // Pass SUBMITTED status to onSave — backend will handle the actual submit
+                await onSave({ ...data, status: "SUBMITTED" });
               }}
-              disabled={isSaving || isSubmitting}
-              className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-blue-700 transition shrink-0"
+              disabled={saving}
+              className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-blue-700 transition shrink-0 disabled:opacity-60"
               style={{ fontWeight: 600 }}
             >
-              {isSubmitting ? "Đang gửi..." : "Gửi duyệt"}
+              {saving ? "Đang lưu..." : "Gửi duyệt"}
             </button>
           </div>
         )}
-        {data.status === "pending" && (
-          <div className="flex items-center gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-            <Clock size={18} className="text-yellow-600" />
-            <p className="text-sm text-yellow-700" style={{ fontWeight: 600 }}>Đang chờ admin duyệt...</p>
+        {data.status === "SUBMITTED" && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
+            <CheckCircle size={18} className="text-green-600 shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm text-green-700" style={{ fontWeight: 600 }}>Đã gửi duyệt thành công!</p>
+              <p className="text-xs text-green-600">Admin sẽ xem xét và phê duyệt khoá học của bạn.</p>
+            </div>
+            <button
+              onClick={onBack}
+              className="flex items-center gap-1.5 bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition shrink-0"
+              style={{ fontWeight: 600 }}
+            >
+              <ArrowLeft size={14} /> Quay lại danh sách khoá học
+            </button>
           </div>
         )}
-        {data.status === "approved" && (
+        {data.status === "PUBLISHED" && (
           <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
             <CheckCircle size={18} className="text-green-600" />
             <p className="text-sm text-green-700" style={{ fontWeight: 600 }}>Khoá học đã được duyệt!</p>
@@ -853,7 +978,19 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-gray-400 hover:text-gray-600"><ArrowLeft size={20} /></button>
+        <button
+          onClick={() => {
+            // Auto-save as draft when exiting new course creation mid-way
+            if (!course && data.title.trim()) {
+              onSave(data);
+            } else {
+              onBack();
+            }
+          }}
+          className="text-gray-400 hover:text-gray-600"
+        >
+          <ArrowLeft size={20} />
+        </button>
         <h1 className="text-2xl" style={{ fontWeight: 700 }}>{course ? "Chỉnh sửa khoá học" : "Tạo khoá học mới"}</h1>
       </div>
 
@@ -898,14 +1035,12 @@ export function CourseEditor({ course, onSave, onBack }: Props) {
         </button>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => {
-              void saveDraft();
-            }}
-            disabled={isSaving || isSubmitting}
-            className="px-5 py-2 border rounded-lg text-sm hover:bg-gray-50 transition"
+            onClick={() => onSave(data)}
+            disabled={saving}
+            className="px-5 py-2 border rounded-lg text-sm hover:bg-gray-50 transition disabled:opacity-60"
             style={{ fontWeight: 600 }}
           >
-            {isSaving ? "Đang lưu..." : "Lưu nháp"}
+            {saving ? "Đang lưu..." : "Lưu nháp"}
           </button>
           {step !== "preview" && (
             <button

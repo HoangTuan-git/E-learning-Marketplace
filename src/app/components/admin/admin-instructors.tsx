@@ -5,6 +5,7 @@ import { Modal, message } from "antd";
 import { useNavigate } from "react-router";
 import { adminService } from "../../../services/adminService";
 import type { InstructorApplication } from "../../../types";
+import { getImageUrl } from "../../../utils/url";
 
 type AppStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -53,7 +54,9 @@ function getApplicantAvatar(application: InstructorApplication): string {
   const user = asRecord(app.user);
   const profile = asRecord(app.profile);
 
+  // Check profileImageUrl first (newly uploaded image during application)
   return pickString(
+    appData.profileImageUrl,
     application.avatarUrl,
     app.avatarUrl,
     app.imageUrl,
@@ -218,7 +221,7 @@ export function AdminInstructors() {
               >
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0 flex flex-1 gap-3">
-                    <img src={avatarUrl} alt={fullName} className="h-12 w-12 shrink-0 rounded-full object-cover border" />
+                    <img src={getImageUrl(avatarUrl) || avatarUrl} alt={fullName} className="h-12 w-12 shrink-0 rounded-full object-cover border" onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR_URL; }} />
 
                     <div className="min-w-0">
                       <p className="text-sm" style={{ fontWeight: 700 }}>{fullName}</p>

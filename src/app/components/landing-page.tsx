@@ -3,6 +3,7 @@ import { CourseCard } from "./course-card";
 import { courseService } from "../../services/courseService";
 import type { Course } from "../../types";
 import { useLayoutContext } from "./layout";
+import { getImageUrl } from "../../utils/url";
 
 type FeaturedCourseCard = {
   id: number | string;
@@ -35,7 +36,7 @@ function toCardCourse(course: Course): FeaturedCourseCard {
     reviews: course.ratingCount ?? 0,
     price,
     originalPrice: course.basePrice,
-    image: imageUrl,
+    image: getImageUrl(course.thumbnailUrl) || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop",
     discount: course.basePrice > price ? `${Math.round(((course.basePrice - price) / course.basePrice) * 100)}%` : "",
   };
 }

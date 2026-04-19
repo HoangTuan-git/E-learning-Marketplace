@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useNavigate } from "react-router";
-import { Award, Users, TrendingUp, BookOpen, CheckCircle, X, AlertCircle } from "lucide-react";
+import { Award, Users, TrendingUp, BookOpen, CheckCircle, X, AlertCircle, Camera } from "lucide-react";
 import { userService } from "../../services/userService";
 
 export function BecomeInstructorPage() {
@@ -73,6 +73,7 @@ export function BecomeInstructorPage() {
 
 function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
   const navigate = useNavigate();
+  const profileImageInputRef = useRef<HTMLInputElement | null>(null);
   const [form, setForm] = useState({
     fullName: "",
     dob: "",
@@ -81,8 +82,9 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
     expertise: "",
     education: "university",
     portfolioUrl: "",
-    certificates: "",
   });
+  const [profileImage, setProfileImage] = useState<File | null>(null);
+  const [profileImagePreview, setProfileImagePreview] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -90,17 +92,33 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
 
   const update = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
 
+  const handleProfileImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !file.type.startsWith("image/")) {
+      event.target.value = "";
+      return;
+    }
+
+    setProfileImage(file);
+    const previewUrl = URL.createObjectURL(file);
+    setProfileImagePreview(previewUrl);
+    event.target.value = "";
+  };
+
+  const removeProfileImage = () => {
+    setProfileImage(null);
+    if (profileImagePreview) {
+      URL.revokeObjectURL(profileImagePreview);
+    }
+    setProfileImagePreview(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      const certificateList = form.certificates
-        .split('\n')
-        .map(url => url.trim())
-        .filter(url => url.length > 0);
-
       await userService.applyInstructor({
         fullName: form.fullName,
         headline: form.shortBio,
@@ -110,8 +128,7 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
         teachingTopics: [],
         portfolioUrl: form.portfolioUrl,
         birthDate: form.dob,
-        certificateUrls: certificateList,
-      });
+      }, profileImage || undefined);
 
       setShowSuccess(true);
     } catch (err: any) {
@@ -161,6 +178,46 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
         <input type="date" required value={form.dob} onChange={(e) => update("dob", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" />
       </div>
       <div>
+        <label className="text-xs text-gray-500 block mb-2">Ảnh profile giảng viên</label>
+        <div className="flex items-start gap-4">
+          {profileImagePreview ? (
+            <div className="relative group">
+              <img src={profileImagePreview} alt="profile preview" className="w-24 h-24 rounded-lg object-cover border border-gray-300" />
+              <button
+                type="button"
+                onClick={removeProfileImage}
+                disabled={loading}
+                className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => profileImageInputRef.current?.click()}
+              disabled={loading}
+              className="w-24 h-24 rounded-lg border-2 border-dashed border-[#3dcbb1] flex items-center justify-center cursor-pointer hover:bg-[#3dcbb1]/5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Camera size={24} className="text-[#3dcbb1]" />
+            </button>
+          )}
+          <div className="text-xs text-gray-500 pt-2">
+            <p className="font-semibold mb-1">Thêm ảnh đại diện</p>
+            <p>Bấm vào nút để chọn ảnh</p>
+            <p className="mt-2">Yêu cầu: JPG, PNG, GIF, WebP (max 10MB)</p>
+          </div>
+        </div>
+        <input
+          ref={profileImageInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleProfileImageChange}
+          disabled={loading}
+        />
+      </div>
+      <div>
         <label className="text-xs text-gray-500 block mb-1">Giới thiệu ngắn *</label>
         <textarea required value={form.shortBio} onChange={(e) => update("shortBio", e.target.value)} disabled={loading} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none disabled:bg-gray-50" />
       </div>
@@ -183,10 +240,6 @@ function InstructorForm({ onSubmit }: { onSubmit: () => void }) {
       <div>
         <label className="text-xs text-gray-500 block mb-1">Đường dẫn Portfolio hoặc LinkedIn</label>
         <input value={form.portfolioUrl} onChange={(e) => update("portfolioUrl", e.target.value)} disabled={loading} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] disabled:bg-gray-50" placeholder="https://..." />
-      </div>
-      <div>
-        <label className="text-xs text-gray-500 block mb-1">Đường dẫn ảnh/file chứng chỉ (mỗi dòng 1 link)</label>
-        <textarea value={form.certificates} onChange={(e) => update("certificates", e.target.value)} disabled={loading} rows={2} className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1] resize-none disabled:bg-gray-50" placeholder="Dán đường dẫn ảnh chứng chỉ..." />
       </div>
       <button type="submit" disabled={loading} className="w-full bg-[#3dcbb1] text-white rounded-lg py-3 text-sm hover:bg-[#35b89f] transition disabled:bg-gray-400 disabled:cursor-not-allowed" style={{ fontWeight: 600 }}>
         {loading ? "Đang gửi..." : "Gửi đăng ký"}

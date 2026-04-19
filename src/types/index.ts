@@ -51,6 +51,9 @@ export interface Course {
   title: string;
   slug?: string;
   description?: string;
+  objectives?: string[];
+  requirements?: string[];
+  outcomes?: string[];
   topicId?: string;
   thumbnailUrl?: string;
   basePrice: number;
@@ -67,6 +70,7 @@ export interface Course {
 
 export interface Section {
   _id: string;
+  sectionId?: string; // UUID used for update/delete API calls
   courseId: string;
   title: string;
   orderIndex: number;
@@ -74,6 +78,7 @@ export interface Section {
 
 export interface Lesson {
   _id: string;
+  lessonId?: string; // UUID used for update/delete API calls
   title: string;
   sectionId: string;
   orderIndex: number;
@@ -84,6 +89,7 @@ export interface Lesson {
 
 export interface Resource {
   _id: string;
+  resourceId?: string; // UUID used for delete API calls
   lessonId: string;
   title: string;
   type: string;
@@ -94,6 +100,7 @@ export interface CourseDetailResponse {
   course: Course;
   sections: Section[];
   lessons: Lesson[];
+  resources?: Resource[];
 }
 
 export interface SearchParams {
@@ -111,6 +118,7 @@ export interface CartItem {
   cartId: string;
   courseId: string;
   titleSnapshot: string;
+  thumbnailUrl?: string;
   priceSnapshot: number;
   instructorId?: string;
   addedAt?: string;

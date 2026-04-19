@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Loader2, Globe, Award, Mail, Calendar, GraduationCap } from "lucide-react";
+import { Camera, Loader2, Globe, Mail, Calendar, GraduationCap } from "lucide-react";
 import { userService } from "../../../services/userService";
+import { toast } from "sonner";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import type { User } from "../../../types";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -15,7 +16,6 @@ interface ApplicationData {
   educationLevel: string;
   teachingTopics: string[];
   portfolioUrl: string;
-  certificateUrls: string[];
   email: string;
 }
 
@@ -115,9 +115,24 @@ export function InstructorProfilePage() {
 
       // Upload avatar nếu có ảnh mới đang chờ
       if (pendingAvatarFile) {
-        const avatarResult = await userService.uploadInstructorAvatar(pendingAvatarFile);
-        setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
-        setPendingAvatarFile(null);
+        try {
+          const avatarResult = await userService.uploadInstructorAvatar(pendingAvatarFile);
+          setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
+          setPendingAvatarFile(null);
+        } catch (uploadError) {
+          if (uploadError instanceof Error) {
+            if (uploadError.message.includes("401") || uploadError.message.includes("Unauthorized")) {
+              toast.error("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            } else if (uploadError.message.includes("NetworkError") || uploadError.message.includes("timeout")) {
+              toast.error("Lỗi kết nối. Vui lòng kiểm tra internet và thử lại.");
+            } else {
+              toast.error("Không thể tải lên ảnh đại diện. Vui lòng thử lại.");
+            }
+          } else {
+            toast.error("Không thể tải lên ảnh đại diện.");
+          }
+          throw uploadError;
+        }
       }
 
       const updated = await userService.updateInstructorProfile({
@@ -130,10 +145,12 @@ export function InstructorProfilePage() {
         teachingTopics: profile.teachingTopics,
       } as Partial<User>);
       setProfile((prev) => (prev ? { ...prev, ...updated } : updated as InstructorProfileData));
-      // Cập nhật sidebar avatar
-      await refreshProfile();
+      toast.success("Hồ sơ đã được cập nhật!");
+      try { await refreshProfile(); } catch { /* ignore sidebar refresh error */ }
     } catch {
-      setError("Không thể cập nhật hồ sơ giảng viên.");
+      if (!error) {
+        toast.error("Không thể lưu hồ sơ. Vui lòng thử lại.");
+      }
     } finally {
       setSaving(false);
     }
@@ -168,7 +185,7 @@ export function InstructorProfilePage() {
             <div className="mb-6 flex items-center gap-4 border-b pb-6">
               <div className="relative h-20 w-20 shrink-0">
                 <button type="button" onClick={handlePickAvatar} className="h-20 w-20 overflow-hidden rounded-full cursor-pointer">
-                  <img src={getImageUrl(profile.avatarUrl) || defaultAvatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" />
+                  <img src={getImageUrl(profile.avatarUrl) || defaultAvatar} alt="avatar" className="h-20 w-20 rounded-full object-cover" onError={(e) => { e.currentTarget.src = defaultAvatar; }} />
                 </button>
                 <button type="button" onClick={handlePickAvatar} className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 cursor-pointer">
                   <Camera size={14} className="text-white" />
@@ -296,28 +313,6 @@ export function InstructorProfilePage() {
                 )}
               </div>
             </div>
-
-            {/* Chứng chỉ */}
-            {app.certificateUrls && app.certificateUrls.length > 0 && (
-              <div className="rounded-xl border bg-white p-6 shadow-sm">
-                <h2 className="mb-4 text-lg text-[#163c33]" style={{ fontWeight: 700 }}>Chứng chỉ đính kèm</h2>
-                <div className="space-y-2">
-                  {app.certificateUrls.map((url, i) => (
-                    <a
-                      key={i}
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 rounded-lg border border-[#e8f3ef] bg-[#f9fdfb] px-3 py-2.5 text-sm text-[#1b8b78] hover:bg-[#e8f3ef] transition break-all"
-                      style={{ fontWeight: 600 }}
-                    >
-                      <Award size={16} className="shrink-0" />
-                      Chứng chỉ {i + 1}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {/* Portfolio link */}
             {app.portfolioUrl && (

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { BookOpen, ChevronDown, Clock, FileText, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
+import { BookOpen, Clock, MessageSquare, Play, Send, ShoppingCart, Star } from "lucide-react";
+import { toast } from "sonner";
 import { useLayoutContext } from "./layout";
 import { formatPrice } from "../../utils/price";
+import { getImageUrl } from "../../utils/url";
 import { courseService } from "../../services/courseService";
 import { learningService } from "../../services/learningService";
 import { orderService } from "../../services/orderService";
@@ -24,7 +26,7 @@ interface DisplayCourse {
   category: string;
   duration: string;
   description: string;
-  sections: Array<{ id: string; title: string; lessons: Array<{ id: string; title: string; durationSec?: number }> }>;
+  sections: Array<{ id: string; title: string; orderIndex: number; lessons: Array<{ id: string; title: string; orderIndex: number; durationSec?: number }> }>;
 }
 
 interface DisplayLesson {
@@ -39,10 +41,10 @@ function getSectionLinkId(section: { _id: string; sectionId?: string }) {
 
 function toDuration(totalSec?: number) {
   if (!totalSec) {
-    return "0 gio";
+    return "0 giờ";
   }
   const hours = Math.round((totalSec / 3600) * 10) / 10;
-  return `${hours} gio`;
+  return `${hours} giờ`;
 }
 
 function formatReviewDate(date: string) {
@@ -68,7 +70,7 @@ function formatSectionDuration(lessons: DisplayLesson[]) {
 export function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isLoggedIn, openLoginModal } = useLayoutContext();
+  const { isLoggedIn, openLoginModal, setCartCount } = useLayoutContext();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -78,7 +80,8 @@ export function CourseDetail() {
   const [reviewStats, setReviewStats] = useState({ ratingAvg: 0, ratingCount: 0 });
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewText, setReviewText] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [checkingEnrollment, setCheckingEnrollment] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
@@ -98,15 +101,15 @@ export function CourseDetail() {
         const mapped: DisplayCourse = {
           id: detail.course.courseId,
           title: detail.course.title,
-          instructor: detail.course.instructorName || "Giang vien",
+          instructor: detail.course.instructorName || "Giảng viên",
           instructorId: detail.course.instructorId,
           rating: detail.course.ratingAvg ?? 0,
           reviews: detail.course.ratingCount ?? 0,
           price: detail.course.salePrice ?? detail.course.basePrice,
           originalPrice: detail.course.basePrice,
-          image: detail.course.thumbnailUrl || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=450&fit=crop",
-          level: "Tat ca trinh do",
-          category: detail.course.topicId || "Khoa hoc",
+          image: getImageUrl(detail.course.thumbnailUrl) || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=450&fit=crop",
+          level: "Tất cả trình độ",
+          category: detail.course.topicId || "Khóa học",
           duration: toDuration(detail.course.totalDurationSec),
           description: detail.course.description || "",
           sections: detail.sections
@@ -114,6 +117,7 @@ export function CourseDetail() {
             .map((section) => ({
               id: getSectionLinkId(section),
               title: section.title,
+              orderIndex: section.orderIndex,
               lessons: detail.lessons
                 .filter((lesson) => lesson.sectionId === getSectionLinkId(section))
                 .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -121,6 +125,7 @@ export function CourseDetail() {
                   id: lesson._id,
                   title: lesson.title,
                   durationSec: lesson.durationSec,
+                  orderIndex: lesson.orderIndex,
                 })),
             })),
         };
@@ -151,7 +156,7 @@ export function CourseDetail() {
         }
       } catch {
         setCourse(null);
-        setError("Khong the tai du lieu khoa hoc tu backend.");
+        setError("Không thể tải dữ liệu khóa học từ backend.");
       } finally {
         setLoading(false);
       }
@@ -224,9 +229,11 @@ export function CourseDetail() {
     }
     try {
       await orderService.addToCart(course.id);
-      navigate("/cart");
+      toast.success("Đã thêm vào giỏ hàng!");
+      // Cập nhật số lượng trên navbar
+      setCartCount(prev => prev + 1);
     } catch {
-      setError("Khong the them vao gio hang. Vui long thu lai.");
+      toast.error("Không thể thêm vào giỏ hàng. Vui lòng thử lại.");
     }
   };
 
@@ -266,19 +273,20 @@ export function CourseDetail() {
       setReviewStats(statsResponse);
       setReviewText("");
       setReviewRating(5);
+      toast.success("Đánh giá của bạn đã được gửi!");
     } catch {
-      setError("Không thể gửi đánh giá. Vui lòng kiểm tra .");
+      toast.error("Không thể gửi đánh giá. Vui lòng kiểm tra trạng thái ghi danh.");
     } finally {
       setSubmittingReview(false);
     }
   };
 
   if (loading) {
-    return <div className="max-w-7xl mx-auto px-4 py-8">Dang tai chi tiet khoa hoc...</div>;
+    return <div className="max-w-7xl mx-auto px-4 py-8">Đang tải chi tiết khóa học...</div>;
   }
 
   if (!course) {
-    return <div className="max-w-7xl mx-auto px-4 py-8">Khong tim thay khoa hoc.</div>;
+    return <div className="max-w-7xl mx-auto px-4 py-8">Không tìm thấy khóa học.</div>;
   }
 
   return (
@@ -290,7 +298,7 @@ export function CourseDetail() {
         <div className="flex items-center gap-1">
           <Star size={14} className="text-yellow-400 fill-yellow-400" />
           <span className="text-sm" style={{ fontWeight: 600 }}>{(reviewStats.ratingAvg || course.rating).toFixed(1)}</span>
-          <span className="text-sm text-gray-400">({reviewStats.ratingCount || course.reviews} danh gia)</span>
+          <span className="text-sm text-gray-400">({reviewStats.ratingCount || course.reviews} đánh giá)</span>
         </div>
       </div>
 
@@ -310,54 +318,29 @@ export function CourseDetail() {
           <div className="mb-8">
             <h2 className="text-lg mb-3" style={{ fontWeight: 700 }}>Nội dung khóa học</h2>
             {course.sections.length === 0 ? (
-              <p className="text-sm text-gray-500">chưa có nội dung.</p>
+              <p className="text-sm text-gray-500">Chưa có thông tin chương/bài học.</p>
             ) : (
-              <div className="rounded-xl border overflow-hidden divide-y bg-white">
-                {course.sections.map((section) => {
-                  const isExpanded = expandedSections[section.id] ?? false;
-
-                  return (
-                    <div key={section.id}>
-                      <button
-                        type="button"
-                        className="w-full px-4 py-3 flex items-center gap-3 text-left bg-gray-50 hover:bg-gray-100 transition-colors"
-                        onClick={() => toggleSection(section.id)}
-                        aria-expanded={isExpanded}
-                      >
-                        <ChevronDown
-                          size={16}
-                          className={`text-gray-600 transition-transform ${isExpanded ? "rotate-0" : "-rotate-90"}`}
-                        />
-                        <p className="text-[15px] text-gray-800 flex-1" style={{ fontWeight: 700 }}>
-                          {section.title}
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          {section.lessons.length} bai hoc • {formatSectionDuration(section.lessons)}
-                        </p>
-                      </button>
-
-                      {isExpanded && (
-                        <div className="divide-y">
-                          {section.lessons.length === 0 ? (
-                            <p className="px-4 py-3 text-sm text-gray-500">Chương này chưa có bài học.</p>
-                          ) : (
-                            section.lessons.map((lesson) => {
-                              const useNoteIcon = /note/i.test(lesson.title);
-
-                              return (
-                                <div key={lesson.id} className="px-4 py-3 flex items-center gap-3 text-sm text-gray-700">
-                                  {useNoteIcon ? <FileText size={14} className="text-gray-500" /> : <Play size={14} className="text-gray-500" />}
-                                  <span className="flex-1">{lesson.title}</span>
-                                  <span className="text-gray-500">{formatLessonDuration(lesson.durationSec)}</span>
-                                </div>
-                              );
-                            })
-                          )}
-                        </div>
-                      )}
+              <div className="space-y-3">
+                {course.sections
+                  .slice()
+                  .sort((a, b) => a.orderIndex - b.orderIndex)
+                  .map((section) => (
+                    <div key={section.id} className="border rounded-lg p-4">
+                      <p className="text-sm mb-2" style={{ fontWeight: 600 }}>Chương {section.orderIndex + 1}: {section.title || "(Chưa đặt tên)"}</p>
+                      <div className="space-y-1.5">
+                        {section.lessons
+                          .slice()
+                          .sort((a, b) => a.orderIndex - b.orderIndex)
+                          .map((lesson) => (
+                            <div key={lesson.id} className="text-sm text-gray-600 flex items-center gap-2">
+                              <Play size={12} className="text-gray-400" />
+                              <span>Bài {lesson.orderIndex + 1}: {lesson.title || "(Chưa đặt tên)"}</span>
+                              <span className="text-xs text-gray-400 ml-auto">{lesson.durationSec ? `${Math.round(lesson.durationSec / 60)} phút` : ""}</span>
+                            </div>
+                          ))}
+                      </div>
                     </div>
-                  );
-                })}
+                  ))}
               </div>
             )}
           </div>
@@ -370,8 +353,8 @@ export function CourseDetail() {
           <div className="border-t pt-6">
             <div className="flex items-center gap-2 mb-5">
               <MessageSquare size={18} className="text-[#3dcbb1]" />
-              <h2 className="text-[30px] leading-none" style={{ fontWeight: 700 }}>Đánh giá & Bình luận</h2>
-              <span className="text-lg text-gray-400">({reviewStats.ratingCount || reviews.length} đánh giá)</span>
+              <h2 className="text-xl" style={{ fontWeight: 700 }}>Đánh giá & Bình luận</h2>
+              <span className="text-sm text-gray-400">({reviewStats.ratingCount || reviews.length} đánh giá)</span>
             </div>
 
             <div className="bg-gray-50 rounded-2xl p-6 mb-8 border">
@@ -407,23 +390,24 @@ export function CourseDetail() {
               </div>
             </div>
 
-            <div className="border rounded-2xl p-6 mb-8 bg-white">
-              <p className="text-[30px] mb-4" style={{ fontWeight: 700 }}>Viết đánh giá của bạn</p>
+            <div className="border rounded-xl p-5 mb-8 bg-white">
+              <p className="text-base mb-4" style={{ fontWeight: 700 }}>Viết đánh giá của bạn</p>
 
               <div className="flex items-center gap-3 mb-4">
-                <p className="text-[30px] text-gray-600">Đánh giá:</p>
-                <div className="flex gap-1">
+                <span className="text-sm text-gray-600">Đánh giá:</span>
+                <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
                       onClick={() => setReviewRating(star)}
-                      className="p-0.5"
+                      onMouseEnter={() => setHoverRating(star)}
+                      className="p-0.5 transition-transform hover:scale-110"
                       aria-label={`Chọn ${star} sao`}
                     >
                       <Star
-                        size={30}
-                        className={star <= reviewRating ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}
+                        size={20}
+                        className={star <= (hoverRating || reviewRating) ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}
                       />
                     </button>
                   ))}
@@ -434,7 +418,7 @@ export function CourseDetail() {
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value)}
                 rows={4}
-                className="w-full border rounded-2xl px-5 py-4 text-lg text-gray-700 placeholder:text-gray-400"
+                className="w-full border rounded-lg px-4 py-3 text-sm text-gray-700 placeholder:text-gray-400"
                 placeholder="Chia sẻ trải nghiệm của bạn về khóa học này..."
               />
 
@@ -442,10 +426,10 @@ export function CourseDetail() {
                 <button
                   onClick={handleSubmitReview}
                   disabled={submittingReview || !reviewText.trim()}
-                  className="inline-flex items-center gap-2 bg-[#9ddfd4] text-white px-6 py-3 rounded-2xl text-[28px] disabled:opacity-60"
-                  style={{ fontWeight: 700 }}
+                  className="inline-flex items-center gap-2 bg-[#9ddfd4] text-white px-5 py-2.5 rounded-xl text-sm disabled:opacity-60"
+                  style={{ fontWeight: 600 }}
                 >
-                  <Send size={20} />
+                  <Send size={15} />
                   {submittingReview ? "Đang gửi..." : "Gửi đánh giá"}
                 </button>
               </div>
@@ -478,27 +462,28 @@ export function CourseDetail() {
               <span className="text-[17px] text-gray-400 line-through" style={{ fontWeight: 600 }}>{formatPrice(course.originalPrice)}</span>
             </div>
             {checkingEnrollment ? (
-              <button disabled className="w-full bg-gray-100 text-gray-500 rounded-xl py-3 mb-5 text-[17px] transition-colors" style={{ fontWeight: 700 }}>
-                Đang kiểm tra...
+              <button disabled className="w-full bg-gray-100 text-gray-500 rounded-lg py-2.5 mb-4 text-sm" style={{ fontWeight: 600 }}>
+                Đang kiểm tra ghi danh...
               </button>
             ) : isEnrolled ? (
-              <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-gray-900 rounded-xl py-3 mb-5 text-[17px] hover:bg-[#35b89f] transition-colors" style={{ fontWeight: 700 }}>
+              <button onClick={handleContinueLearning} className="w-full bg-[#3dcbb1] text-white rounded-lg py-2.5 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
                 Tiếp tục học
               </button>
             ) : (
-              <div className="flex flex-col gap-2.5 mb-5">
-                <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-gray-900 rounded-xl py-3 text-[17px] flex items-center justify-center gap-2.5 hover:bg-[#3dcbb1]/5 transition-colors" style={{ fontWeight: 700 }}>
-                  <ShoppingCart size={20} strokeWidth={2.5} /> Thêm vào giỏ hàng
+              <>
+                <button onClick={handleAddToCart} className="w-full border-2 border-[#3dcbb1] text-[#3dcbb1] rounded-lg py-3 text-sm flex items-center justify-center gap-2 hover:bg-[#3dcbb1]/5" style={{ fontWeight: 600 }}>
+                  <ShoppingCart size={16} /> Thêm vào giỏ hàng
                 </button>
-                <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-gray-900 rounded-xl py-3 text-[17px] hover:bg-[#35b89f] transition-colors" style={{ fontWeight: 700 }}>
+                <div className="h-3" />
+                <button onClick={handleBuyNow} className="w-full bg-[#3dcbb1] text-white rounded-lg py-3 mb-4 text-sm hover:bg-[#35b89f]" style={{ fontWeight: 600 }}>
                   Mua ngay
                 </button>
               </div>
             )}
-            <div className="space-y-3.5 text-[15px] text-gray-600">
-              <div className="flex items-center gap-3"><Clock size={18} className="text-gray-500" strokeWidth={1.5} /> {course.duration} nội dung</div>
-              <div className="flex items-center gap-3"><BookOpen size={18} className="text-gray-500" strokeWidth={1.5} /> {chapterSummary.sections} chương • {chapterSummary.lessons} bài học</div>
-              <div className="flex items-center gap-3"><Star size={18} className="text-gray-500" strokeWidth={1.5} /> Chứng chỉ hoàn thành</div>
+            <div className="space-y-2 text-sm text-gray-600">
+              <div className="flex items-center gap-2"><Clock size={14} /> {course.duration} nội dung</div>
+              <div className="flex items-center gap-2"><BookOpen size={14} /> {chapterSummary.sections} chương • {chapterSummary.lessons} bài học</div>
+              <div className="flex items-center gap-2"><Star size={14} /> Chứng chỉ hoàn thành</div>
             </div>
           </div>
         </div>

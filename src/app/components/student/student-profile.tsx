@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import { userService } from "../../../services/userService";
+import { toast } from "sonner";
 import defaultAvatar from "../../../assets/default_avatar.jfif";
 import type { User } from "../../../types";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -69,9 +70,24 @@ export function StudentProfile() {
 
       // Upload avatar nếu có ảnh mới đang chờ
       if (pendingAvatarFile) {
-        const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
-        setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
-        setPendingAvatarFile(null);
+        try {
+          const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
+          setProfile((prev) => (prev ? { ...prev, avatarUrl: avatarResult.avatarUrl } : prev));
+          setPendingAvatarFile(null);
+        } catch (uploadError) {
+          if (uploadError instanceof Error) {
+            if (uploadError.message.includes("401") || uploadError.message.includes("Unauthorized")) {
+              toast.error("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            } else if (uploadError.message.includes("NetworkError") || uploadError.message.includes("timeout")) {
+              toast.error("Lỗi kết nối. Vui lòng kiểm tra internet và thử lại.");
+            } else {
+              toast.error("Không thể tải lên ảnh đại diện. Vui lòng thử lại.");
+            }
+          } else {
+            toast.error("Không thể tải lên ảnh đại diện.");
+          }
+          throw uploadError;
+        }
       }
 
       const updated = await userService.updateProfile({
@@ -81,11 +97,13 @@ export function StudentProfile() {
       });
       setProfile(updated);
       setSaved(true);
-      // Cập nhật sidebar ngay lập tức
-      await refreshProfile();
+      toast.success("Hồ sơ đã được cập nhật!");
       setTimeout(() => setSaved(false), 2000);
+      try { await refreshProfile(); } catch { /* ignore sidebar refresh error */ }
     } catch {
-      setError("Không thể cập nhật hồ sơ.");
+      if (!error) {
+        toast.error("Không thể cập nhật hồ sơ. Vui lòng thử lại.");
+      }
     } finally {
       setSaving(false);
     }
@@ -107,7 +125,6 @@ export function StudentProfile() {
   return (
     <div>
       <h1 className="text-2xl mb-1" style={{ fontWeight: 700 }}>Hồ sơ cá nhân</h1>
-      <p className="text-sm text-gray-500 mb-6">Đồng bộ dữ liệu với user service</p>
 
       <div className="max-w-2xl rounded-xl border bg-white p-6">
         <div className="mb-6 flex items-center gap-4 border-b pb-6">
@@ -117,6 +134,7 @@ export function StudentProfile() {
                 src={getImageUrl(profile.avatarUrl) || defaultAvatar}
                 alt="avatar"
                 className="h-20 w-20 rounded-full object-cover"
+                onError={(e) => { e.currentTarget.src = defaultAvatar; }}
               />
             </button>
             <button
@@ -172,7 +190,6 @@ export function StudentProfile() {
         {error ? <p className="mt-4 text-sm text-amber-600">{error}</p> : null}
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          {saved ? <span className="text-sm text-green-600">Đã lưu thành công</span> : null}
           <button
             onClick={() => {
               void handleSave();

@@ -1,5 +1,11 @@
+<<<<<<< HEAD
 import { useEffect, useMemo, useState, useRef } from "react";
 import { ArrowLeft, Loader2, Pause, Play } from "lucide-react";
+=======
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle, Loader2, Pause, Play } from "lucide-react";
+import { toast } from "sonner";
+>>>>>>> main
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
 
@@ -73,7 +79,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
         .sort((a, b) => a.orderIndex - b.orderIndex)[0]?._id;
       setCurrentLessonId((prev) => prev || initialLessonId || null);
     } catch {
-      setError("Khong the tai noi dung khoa hoc.");
+      setError("Không thể tải nội dung khóa học.");
     } finally {
       setLoading(false);
     }
@@ -132,6 +138,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
     return completionMap.get(currentLessonId)?.watchTimeSec || 0;
   }, [currentLessonId, completionMap]);
 
+<<<<<<< HEAD
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const toggleSection = (sectionId: string) => {
@@ -144,19 +151,32 @@ export function StudentPlayer({ onBack, courseId }: Props) {
       }
       return next;
     });
+=======
+    try {
+      setMarking(true);
+      await learningService.completeLesson(courseId, currentLessonId);
+      const refreshed = await learningService.getProgress(courseId);
+      setProgress(refreshed || []);
+      toast.success("Đã đánh dấu hoàn thành!");
+    } catch {
+      toast.error("Không thể cập nhật tiến độ.");
+    } finally {
+      setMarking(false);
+    }
+>>>>>>> main
   };
 
   if (loading) {
     return (
       <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
         <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-        Dang tai player...
+        Đang tải...
       </div>
     );
   }
 
   if (!detail) {
-    return <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error || "Khong co du lieu khoa hoc"}</div>;
+    return <div className="rounded-xl border bg-white py-16 text-center text-sm text-amber-600">{error || "Không có dữ liệu khóa học"}</div>;
   }
 
   return (
@@ -167,11 +187,19 @@ export function StudentPlayer({ onBack, courseId }: Props) {
             <ArrowLeft size={20} />
           </button>
           <div className="min-w-0">
+<<<<<<< HEAD
             <p className="truncate text-[15px] leading-tight" style={{ fontWeight: 700 }}>{detail.course.title}</p>
             <p className="truncate text-xs text-gray-400 mt-0.5">{currentLesson?.title || "Chưa chọn bài học"}</p>
           </div>
         </div>
         <span className="text-xs text-gray-300 font-medium bg-gray-800 px-3 py-1 rounded-full border border-gray-700">Tiến độ {progressPercent}%</span>
+=======
+            <p className="truncate text-sm" style={{ fontWeight: 700 }}>{detail.course.title}</p>
+            <p className="truncate text-xs text-gray-400">{currentLesson?.title || "Chưa chọn bài học"}</p>
+          </div>
+        </div>
+        <span className="text-xs text-gray-300">Tiến độ {progressPercent}%</span>
+>>>>>>> main
       </div>
 
       <div className="flex flex-1 overflow-hidden bg-black h-full w-full">
@@ -215,10 +243,15 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                 >
                   {isPlaying ? <Pause size={24} /> : <Play size={24} className="ml-1" />}
                 </button>
+<<<<<<< HEAD
                 <p className="text-sm font-medium">Bài học này không có video public.</p>
+=======
+                <p className="text-sm">Bài học này không có video công khai.</p>
+>>>>>>> main
               </div>
             )}
 
+<<<<<<< HEAD
             {/* Gradient Overlay for bottom text */}
             <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent pointer-events-none flex justify-between items-end pb-6 sm:pb-4 z-10">
               <span className="text-sm text-gray-200" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.8)" }}>Đang xem: {currentLesson ? currentLesson.title : "Chưa chọn bài học"}</span>
@@ -231,6 +264,27 @@ export function StudentPlayer({ onBack, courseId }: Props) {
         <aside className="hidden w-[350px] shrink-0 flex-col bg-white border-l border-gray-200 md:flex overflow-hidden z-20">
           <div className="border-b px-5 py-4 text-[15px] bg-white sticky top-0 z-10 shrink-0 text-gray-900" style={{ fontWeight: 800 }}>Nội dung khóa học</div>
           <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+=======
+          <div className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
+            <button
+              onClick={() => {
+                void markCompleted();
+              }}
+              disabled={marking || !currentLessonId}
+              className="inline-flex items-center gap-2 rounded bg-[#3dcbb1] px-3 py-2 text-xs disabled:opacity-50"
+              style={{ fontWeight: 600 }}
+            >
+              <CheckCircle size={13} />
+              {marking ? "Đang cập nhật..." : "Đánh dấu hoàn thành"}
+            </button>
+            <span className="text-xs text-gray-400">{completedLessons}/{totalLessons} bài</span>
+          </div>
+        </div>
+
+        <aside className="hidden w-96 shrink-0 overflow-auto border-l bg-white md:block">
+          <div className="border-b px-4 py-3 text-sm" style={{ fontWeight: 700 }}>Nội dung khóa học</div>
+          <div>
+>>>>>>> main
             {detail.sections
               .slice()
               .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -240,6 +294,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                   .sort((a, b) => a.orderIndex - b.orderIndex);
 
                 return (
+<<<<<<< HEAD
                   <div key={section._id} className="border-b border-gray-100 last:border-0">
                     <button
                       type="button"
@@ -277,6 +332,26 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                         })}
                       </div>
                     )}
+=======
+                  <div key={section._id} className="border-b">
+                    <p className="bg-gray-50 px-4 py-2 text-xs text-gray-600" style={{ fontWeight: 600 }}>
+                      Chương {section.orderIndex + 1}: {section.title}
+                    </p>
+                    {lessons.map((lesson) => {
+                      const done = completionMap.get(lesson._id)?.completed || false;
+                      return (
+                        <button
+                          key={lesson._id}
+                          onClick={() => setCurrentLessonId(lesson._id)}
+                          className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-gray-50 ${currentLessonId === lesson._id ? "bg-[#3dcbb1]/10" : ""
+                            }`}
+                        >
+                          <span className="min-w-0 truncate">Bài {lesson.orderIndex + 1}: {lesson.title}</span>
+                          <span className={`ml-3 text-xs ${done ? "text-green-600" : "text-gray-400"}`}>{done ? "Xong" : "Chưa học"}</span>
+                        </button>
+                      );
+                    })}
+>>>>>>> main
                   </div>
                 );
               })}

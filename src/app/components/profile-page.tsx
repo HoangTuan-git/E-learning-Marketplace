@@ -48,9 +48,25 @@ export function ProfilePage() {
 
       // Upload avatar nếu có ảnh mới đang chờ
       if (pendingAvatarFile) {
-        const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
-        setAvatarUrl(avatarResult.avatarUrl || defaultAvatar);
-        setPendingAvatarFile(null);
+        try {
+          const avatarResult = await userService.uploadUserAvatar(pendingAvatarFile);
+          setAvatarUrl(avatarResult.avatarUrl || defaultAvatar);
+          setPendingAvatarFile(null);
+        } catch (uploadError) {
+          // Specific error handling for upload
+          if (uploadError instanceof Error) {
+            if (uploadError.message.includes("401") || uploadError.message.includes("Unauthorized")) {
+              setError("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+            } else if (uploadError.message.includes("NetworkError") || uploadError.message.includes("timeout")) {
+              setError("Lỗi kết nối. Vui lòng kiểm tra internet và thử lại.");
+            } else {
+              setError("Không thể tải lên ảnh đại diện. Vui lòng thử lại.");
+            }
+          } else {
+            setError("Không thể tải lên ảnh đại diện.");
+          }
+          throw uploadError;
+        }
       }
 
       await userService.updateProfile({ fullName, bio });
@@ -58,7 +74,10 @@ export function ProfilePage() {
       await refreshProfile();
       setTimeout(() => setSaved(false), 2000);
     } catch {
-      setError("Không thể cập nhật hồ sơ.");
+      // Error already set by specific handlers above
+      if (!error) {
+        setError("Không thể cập nhật hồ sơ.");
+      }
     } finally {
       setSaving(false);
     }
