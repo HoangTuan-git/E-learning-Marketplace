@@ -127,7 +127,7 @@ export function InstructorDashboard() {
         if (coupon.code && coupon.code.trim() && coupon.discountValue > 0) {
           await courseService.createCoupon(courseId, {
             code: coupon.code.trim(),
-            discountType: coupon.discountType.toUpperCase(), // PERCENT hoặc AMOUNT
+            discountType: coupon.discountType === "percent" ? "PERCENT" : "AMOUNT",
             discountValue: coupon.discountValue,
             maxUses: coupon.maxUsage > 0 ? coupon.maxUsage : undefined,
             endAt: coupon.expiresAt || undefined,
@@ -182,7 +182,7 @@ export function InstructorDashboard() {
             title: section.title,
             orderIndex: section.orderIndex,
           });
-          sectionDbId = section.id; // _id used as sectionId in lessons
+          sectionDbId = section.apiId ?? section.id;
 
           // Delete lessons that were removed
           const origSection = editingCourse?.sections.find((s) => s.id === section.id);
@@ -208,7 +208,7 @@ export function InstructorDashboard() {
               // Sync new resources (skip existing, don't delete for simplicity)
               for (const res of lesson.resources) {
                 if (!res.apiId && res.url.trim()) {
-                  await courseService.createResource(courseId, sectionDbId, lesson.id, {
+                  await courseService.createResource(courseId, sectionDbId, lesson.apiId ?? lesson.id, {
                     title: res.name,
                     type: res.type,
                     url: res.url,
@@ -226,7 +226,7 @@ export function InstructorDashboard() {
               });
               for (const res of lesson.resources) {
                 if (res.url.trim()) {
-                  await courseService.createResource(courseId, sectionDbId, created._id, {
+                  await courseService.createResource(courseId, sectionDbId, created.lessonId ?? created._id, {
                     title: res.name,
                     type: res.type,
                     url: res.url,
@@ -241,7 +241,7 @@ export function InstructorDashboard() {
             title: section.title,
             orderIndex: section.orderIndex,
           });
-          sectionDbId = created._id;
+          sectionDbId = created.sectionId ?? created._id;
           for (const lesson of [...section.lessons].sort((a, b) => a.orderIndex - b.orderIndex)) {
             const createdLesson = await courseService.createLesson(courseId, sectionDbId, {
               title: lesson.title,
@@ -252,7 +252,7 @@ export function InstructorDashboard() {
             });
             for (const res of lesson.resources) {
               if (res.url.trim()) {
-                await courseService.createResource(courseId, sectionDbId, createdLesson._id, {
+                await courseService.createResource(courseId, sectionDbId, createdLesson.lessonId ?? createdLesson._id, {
                   title: res.name,
                   type: res.type,
                   url: res.url,

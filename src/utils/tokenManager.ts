@@ -12,6 +12,10 @@ const API_BASE_URL = (import.meta as { env?: Record<string, string> }).env?.VITE
 let isRefreshing = false;
 let refreshPromise: Promise<AuthTokens> | null = null;
 
+interface EnsureTokenFreshOptions {
+  forceRefresh?: boolean;
+}
+
 export function getAccessToken(): string | null {
   return localStorage.getItem("accessToken");
 }
@@ -37,14 +41,16 @@ export function clearAuthStorage(): void {
  * Centralized refresh token - shared lock prevents race conditions
  * Multiple callers (axiosClient, pre-upload) use same refresh promise
  */
-export async function ensureTokenFresh(): Promise<AuthTokens> {
+export async function ensureTokenFresh(options: EnsureTokenFreshOptions = {}): Promise<AuthTokens> {
+  const { forceRefresh = false } = options;
+
   // Already refreshing - return same promise
   if (isRefreshing && refreshPromise) {
     return refreshPromise;
   }
 
   // Token still fresh - no need to refresh
-  if (!isTokenExpiringSoon()) {
+  if (!forceRefresh && !isTokenExpiringSoon()) {
     const token = getAccessToken();
     if (token) {
       return { accessToken: token, refreshToken: "" };
@@ -90,7 +96,9 @@ function isTokenExpiringSoon(): boolean {
     const parts = token.split(".");
     if (parts.length !== 3) return true;
 
-    const payload = JSON.parse(atob(parts[1]));
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded));
     const expiryTime = payload.exp ? payload.exp * 1000 : Date.now();
     const now = Date.now();
     const timeUntilExpiry = expiryTime - now;

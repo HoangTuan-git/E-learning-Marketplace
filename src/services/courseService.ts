@@ -6,6 +6,10 @@ export const courseService = {
     return axiosClient.get<PaginatedResponse<Course>>("/api/v1/courses/published", { params });
   },
 
+  getCategories() {
+    return axiosClient.get<{ categoryId: string; name: string; slug: string; description?: string; iconUrl?: string; orderIndex?: number }[]>("/api/v1/courses/categories");
+  },
+
   getCourseDetail(courseId: string) {
     return axiosClient.get<CourseDetailResponse>(`/api/v1/courses/${courseId}`);
   },
@@ -114,5 +118,9 @@ export const courseService = {
     const form = new FormData();
     form.append("file", file);
     return axiosClient.post<{ url: string }>("/api/v1/courses/upload/thumbnail", form);
+  },
+
+  deleteUpload(url: string) {
+    return axiosClient.delete("/api/v1/courses/upload", { data: { url } }).catch(() => {});
   },
 };

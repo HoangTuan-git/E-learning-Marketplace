@@ -59,7 +59,7 @@ axiosClient.interceptors.response.use(
 
     try {
       // Use shared token manager - prevents race conditions
-      const tokens = await ensureTokenFresh();
+      const tokens = await ensureTokenFresh({ forceRefresh: true });
 
       // FormData CAN be retried - clone it to use fresh body
       if (originalRequest.data instanceof FormData) {

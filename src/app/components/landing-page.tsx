@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { CourseCard } from "./course-card";
 import { courseService } from "../../services/courseService";
 import type { Course } from "../../types";
 import { useLayoutContext } from "./layout";
-import { getImageUrl } from "../../utils/url";
+import { getThumbnailUrl } from "../../utils/url";
 
 type FeaturedCourseCard = {
   id: number | string;
@@ -19,15 +20,6 @@ type FeaturedCourseCard = {
 
 function toCardCourse(course: Course): FeaturedCourseCard {
   const price = course.salePrice ?? course.basePrice;
-  let imageUrl = course.thumbnailUrl || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop";
-
-  // Tối ưu hóa kích thước ảnh Pexels để tránh lag vì ảnh quá nặng
-  if (imageUrl.includes("images.pexels.com") && !imageUrl.includes("?")) {
-    imageUrl += "?auto=compress&cs=tinysrgb&w=600&h=400&fit=crop";
-  } else if (imageUrl.includes("unsplash.com") && !imageUrl.includes("?")) {
-    imageUrl += "?w=600&h=400&fit=crop";
-  }
-
   return {
     id: course.courseId,
     title: course.title,
@@ -36,7 +28,7 @@ function toCardCourse(course: Course): FeaturedCourseCard {
     reviews: course.ratingCount ?? 0,
     price,
     originalPrice: course.basePrice,
-    image: getImageUrl(course.thumbnailUrl) || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop",
+    image: getThumbnailUrl(course.thumbnailUrl, "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&h=340&fit=crop"),
     discount: course.basePrice > price ? `${Math.round(((course.basePrice - price) / course.basePrice) * 100)}%` : "",
   };
 }
@@ -139,26 +131,29 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Courses sections */}
-      {["Khoá học từ MyCourse Studio", "Khoá học thịnh hành"].map((title, index) => (
-        <section key={title} className="max-w-7xl mx-auto px-4 mt-10">
-          <h2 className="text-xl mb-1" style={{ fontWeight: 700 }}>{title}</h2>
-          <p className="text-sm text-gray-500 mb-4">Chúng tôi chọn những khoá học tốt nhất cho bạn.</p>
-          {error && <p className="text-sm text-amber-600 mb-3">{error}</p>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {loading
-              ? Array.from({ length: 8 }).map((_, idx) => (
-                <div key={idx} className="rounded-lg border h-[260px] animate-pulse bg-gray-100" />
-              ))
-              : featuredCourses.slice(index * 8, (index + 1) * 8).map((c) => (
-                <CourseCard key={c.id} course={c} />
-              ))}
-          </div>
-          {!loading && featuredCourses.length === 0 && (
-            <p className="text-sm text-gray-500 mt-4">Hiện chưa có khóa học nào.</p>
-          )}
-        </section>
-      ))}
+      {/* Courses section */}
+      <section className="max-w-7xl mx-auto px-4 mt-10">
+        <div className="flex items-end justify-between mb-1">
+          <h2 className="text-xl" style={{ fontWeight: 700 }}>Khoá học thịnh hành</h2>
+          <Link to="/search" className="text-sm text-[#176756] hover:underline" style={{ fontWeight: 600 }}>
+            Xem tất cả →
+          </Link>
+        </div>
+        <p className="text-sm text-gray-500 mb-4">Chúng tôi chọn những khoá học tốt nhất cho bạn.</p>
+        {error && <p className="text-sm text-amber-600 mb-3">{error}</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          {loading
+            ? Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="rounded-lg border h-[260px] animate-pulse bg-gray-100" />
+            ))
+            : featuredCourses.slice(0, 8).map((c) => (
+              <CourseCard key={c.id} course={c} />
+            ))}
+        </div>
+        {!loading && featuredCourses.length === 0 && (
+          <p className="text-sm text-gray-500 mt-4">Hiện chưa có khóa học nào.</p>
+        )}
+      </section>
 
       {/* Instructors */}
       <section className="max-w-7xl mx-auto px-4 mt-12 mb-12">

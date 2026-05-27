@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { courseService } from "../../../services/courseService";
 import { reviewService } from "../../../services/reviewService";
 import { formatPrice } from "../../../utils/price";
+import { toFiniteNumber, toSafeInt } from "../../../utils/number";
 import type { Course, Lesson, Resource, Section } from "../../../types";
 import { CourseEditor } from "./course-editor";
 import type { Course as EditorCourse, Lesson as EditorLesson, Resource as EditorResource, Section as EditorSection } from "./instructor-types";
@@ -24,10 +25,10 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
   const [editorCourse, setEditorCourse] = useState<EditorCourse | undefined>(undefined);
 
   const mapStatusToEditor = (status?: string): EditorCourse["status"] => {
-    if (status === "SUBMITTED") return "pending";
-    if (status === "PUBLISHED") return "approved";
-    if (status === "REJECTED" || status === "NEEDS_FIXES") return "rejected";
-    return "draft";
+    if (status === "SUBMITTED") return "PENDING";
+    if (status === "PUBLISHED") return "APPROVED";
+    if (status === "REJECTED" || status === "NEEDS_FIXES") return "REJECTED";
+    return "DRAFT";
   };
 
   const mapSectionToEditor = (section: Section, lessons: Lesson[], resourcesByLessonId: Record<string, EditorResource[]>) => {
@@ -130,7 +131,9 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
         courses.map(async (course) => {
           try {
             const stats = await reviewService.getReviewStats(course.courseId);
-            return [course.courseId, `${stats.ratingAvg.toFixed(1)} (${stats.ratingCount})`] as const;
+            const ratingAvg = toFiniteNumber(stats.ratingAvg, 0);
+            const ratingCount = toSafeInt(stats.ratingCount, 0);
+            return [course.courseId, `${ratingAvg.toFixed(1)} (${ratingCount})`] as const;
           } catch {
             return [course.courseId, "N/A"] as const;
           }

@@ -149,8 +149,8 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
       if (!courseId) return;
 
       await courseService.submitCourse(courseId);
-      setData((prev) => ({ ...prev, status: "pending" }));
-      onSave({ ...data, id: courseId, status: "pending" });
+      setData((prev) => ({ ...prev, status: "PENDING" }));
+      onSave({ ...data, id: courseId, status: "PENDING" });
       setActionMessage("Đã gửi khoá học để admin duyệt.");
     } catch (error) {
       setActionMessage(parseErrorMessage(error, "Không thể gửi duyệt khoá học. Vui lòng thử lại."));
@@ -397,6 +397,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                 e.target.value = "";
                 return;
               }
+              if (data.thumbnailUrl && !data.thumbnailUrl.startsWith("http")) courseService.deleteUpload(data.thumbnailUrl);
               setUploadingThumbnail(true);
               try {
                 const result = await courseService.uploadThumbnail(file);
@@ -677,6 +678,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                                       });
                                     };
 
+                                    if (lesson.videoUrl && !lesson.videoUrl.startsWith("http")) courseService.deleteUpload(lesson.videoUrl);
                                     setUploadingLesson(lesson.id);
                                     try {
                                       const duration = await getVideoDuration();
@@ -709,7 +711,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                               value={lesson.durationSec}
                               onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })}
                               className={`${inputCls} ${lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? "bg-gray-100 text-gray-600" : ""}`}
-                              readOnly={lesson.videoUrl && !lesson.videoUrl.startsWith("http")}
+                              readOnly={Boolean(lesson.videoUrl && !lesson.videoUrl.startsWith("http"))}
                               placeholder="0"
                             />
                           </div>
@@ -980,9 +982,9 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => {
-            // Auto-save as draft when exiting new course creation mid-way
-            if (!course && data.title.trim()) {
+            if (data.title.trim()) {
               onSave(data);
+              if (course) onBack();
             } else {
               onBack();
             }

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { authService } from "../services/authService";
 import { userService } from "../services/userService";
+import { ensureTokenFresh } from "../utils/tokenManager";
 import type { RegisterResponse, User } from "../types";
 
 interface AuthContextValue {
@@ -173,6 +174,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     bootstrap();
   }, []);
+
+  useEffect(() => {
+    const hasRefreshToken = () => Boolean(localStorage.getItem("refreshToken"));
+
+    if (!hasRefreshToken()) {
+      return;
+    }
+
+    const refreshIfNeeded = async () => {
+      if (!hasRefreshToken()) {
+        return;
+      }
+
+      try {
+        await ensureTokenFresh();
+      } catch {
+        // Ignore transient refresh failures; request interceptor handles hard logout when needed.
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void refreshIfNeeded();
+    }, 60 * 1000);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+      void refreshIfNeeded();
+    };
+
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+    };
+  }, [user]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
