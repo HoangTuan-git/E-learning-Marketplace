@@ -40,7 +40,7 @@ export interface Course {
   salePrice: number;
   sections: Section[];
   coupons: Coupon[];
-  status: "DRAFT" | "SUBMITTED" | "NEEDS_FIXES" | "PUBLISHED";
+  status: "DRAFT" | "SUBMITTED" | "NEEDS_FIXES" | "PUBLISHED" | "REJECTED" | "PENDING" | "APPROVED";
 }
 
 export interface Coupon {

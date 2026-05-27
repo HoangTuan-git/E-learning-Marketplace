@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useOutletContext } from "react-router";
+import { Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { Navbar } from "./navbar";
@@ -55,7 +55,9 @@ function LayoutShell() {
   const [cartCount, setCartCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isLoggedIn, logout } = useAuth();
+  const hideFooter = location.pathname.startsWith("/student");
 
   const openLoginModal = () => {
     setSignupPrefillEmail("");
@@ -119,7 +121,7 @@ function LayoutShell() {
           } satisfies LayoutContext}
         />
       </main>
-      <Footer />
+      {!hideFooter && <Footer />}
 
       {authModal && (
         <AuthModal

@@ -6,6 +6,13 @@ import type { PaymentIntent } from "../../types";
 
 type ViewState = "loading" | "success" | "failed";
 
+const PAYMENT_POLL_INTERVAL_MS = 3000;
+const PAYMENT_POLL_TIMEOUT_MS = 90000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 function decodeBase64Json(value: string): Record<string, unknown> | null {
   try {
     const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -50,12 +57,16 @@ export function PaymentSuccessPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
+
     const resultCode = searchParams.get("resultCode");
     if (resultCode && resultCode !== "0") {
       const providerMessage = searchParams.get("message") || "Thanh toán chưa hoàn tất.";
       setError(providerMessage);
       setState("failed");
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const paymentIntentId = getPaymentIntentId(searchParams);
@@ -63,28 +74,58 @@ export function PaymentSuccessPage() {
     if (!paymentIntentId) {
       setError("Không tìm thấy mã giao dịch thanh toán.");
       setState("failed");
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const loadPaymentStatus = async () => {
       try {
-        const result = await paymentService.getPaymentStatus(paymentIntentId);
-        setPayment(result);
+        const start = Date.now();
 
-        if (result.status === "SUCCEEDED") {
-          setState("success");
+        while (!cancelled && Date.now() - start <= PAYMENT_POLL_TIMEOUT_MS) {
+          const result = await paymentService.getPaymentStatus(paymentIntentId);
+          if (cancelled) {
+            return;
+          }
+
+          setPayment(result);
+
+          const normalizedStatus = String(result.status || "").toUpperCase();
+          if (normalizedStatus === "SUCCEEDED") {
+            setState("success");
+            return;
+          }
+
+          if (normalizedStatus === "FAILED") {
+            setError("Giao dịch thanh toán thất bại. Vui lòng thử lại.");
+            setState("failed");
+            return;
+          }
+
+          await sleep(PAYMENT_POLL_INTERVAL_MS);
+        }
+
+        if (cancelled) {
           return;
         }
 
-        setError("Giao dịch chưa hoàn tất. Vui lòng kiểm tra lại trong lịch sử đơn hàng.");
+        setError("Giao dịch đang được đối soát. Vui lòng kiểm tra lại trong lịch sử đơn hàng sau ít phút.");
         setState("failed");
       } catch {
+        if (cancelled) {
+          return;
+        }
         setError("Không thể kiểm tra trạng thái thanh toán lúc này.");
         setState("failed");
       }
     };
 
     void loadPaymentStatus();
+
+    return () => {
+      cancelled = true;
+    };
   }, [searchParams]);
 
   if (state === "loading") {

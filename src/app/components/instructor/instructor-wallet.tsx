@@ -33,11 +33,6 @@ export function InstructorWallet() {
     void loadWallet();
   }, []);
 
-  const income = useMemo(
-    () => transactions.filter((t) => t.type === "CREDIT").reduce((sum, t) => sum + (t.amount || 0), 0),
-    [transactions],
-  );
-
   const outcome = useMemo(
     () => transactions.filter((t) => t.type === "DEBIT").reduce((sum, t) => sum + (t.amount || 0), 0),
     [transactions],
@@ -47,10 +42,9 @@ export function InstructorWallet() {
     <div>
       <h1 className="mb-6 text-xl" style={{ fontWeight: 700 }}>Ví giảng viên</h1>
 
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Metric label="Số dư hiện tại" value={formatPrice(balance)} />
-        <Metric label="Tổng vào" value={formatPrice(income)} />
-        <Metric label="Tổng ra" value={formatPrice(outcome)} />
+        <Metric label="Số tiền đã rút" value={formatPrice(outcome)} />
       </div>
 
       {loading ? (

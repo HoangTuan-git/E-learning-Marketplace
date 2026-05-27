@@ -73,8 +73,91 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [dragItem, setDragItem] = useState<{ type: "section" | "lesson"; id: string; parentId?: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [persistedCourseId, setPersistedCourseId] = useState<string | null>(course?.id ?? null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string>("");
 
   const update = <K extends keyof Course>(key: K, val: Course[K]) => setData((d) => ({ ...d, [key]: val }));
+
+  const buildPayload = () => ({
+    title: data.title.trim(),
+    slug: data.slug,
+    description: data.description,
+    objectives: data.objectives.filter(Boolean),
+    requirements: data.requirements.filter(Boolean),
+    outcomes: data.outcomes.filter(Boolean),
+    topicId: data.topicId,
+    thumbnailUrl: data.thumbnailUrl,
+    basePrice: Number(data.basePrice) || 0,
+    salePrice: Number(data.salePrice) || 0,
+  });
+
+  const parseErrorMessage = (error: unknown, fallback: string) => {
+    if (error && typeof error === "object") {
+      const maybeAxios = error as { response?: { data?: { message?: string } }; message?: string };
+      if (maybeAxios.response?.data?.message) return maybeAxios.response.data.message;
+      if (maybeAxios.message) return maybeAxios.message;
+    }
+    return fallback;
+  };
+
+  const saveDraft = async () => {
+    if (!data.title.trim()) {
+      setActionMessage("Vui lòng nhập tên khoá học trước khi lưu.");
+      return null;
+    }
+
+    try {
+      setIsSaving(true);
+      setActionMessage("");
+      const payload = buildPayload();
+
+      if (persistedCourseId) {
+        await courseService.updateCourse(persistedCourseId, payload);
+        onSave(data);
+        setActionMessage("Đã lưu nháp khoá học.");
+        return persistedCourseId;
+      }
+
+      const created = await courseService.createCourse(payload);
+      const createdId = (created as { courseId?: string; id?: string }).courseId || (created as { id?: string }).id;
+      if (createdId) {
+        setPersistedCourseId(createdId);
+        setData((prev) => ({ ...prev, id: createdId }));
+      }
+      onSave(createdId ? { ...data, id: createdId } : data);
+      setActionMessage("Đã tạo khoá học và lưu nháp thành công.");
+      return createdId ?? null;
+    } catch (error) {
+      setActionMessage(parseErrorMessage(error, "Không thể lưu khoá học. Vui lòng thử lại."));
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const submitForReview = async () => {
+    try {
+      setIsSubmitting(true);
+      setActionMessage("");
+
+      let courseId = persistedCourseId;
+      if (!courseId) {
+        courseId = await saveDraft();
+      }
+      if (!courseId) return;
+
+      await courseService.submitCourse(courseId);
+      setData((prev) => ({ ...prev, status: "PENDING" }));
+      onSave({ ...data, id: courseId, status: "PENDING" });
+      setActionMessage("Đã gửi khoá học để admin duyệt.");
+    } catch (error) {
+      setActionMessage(parseErrorMessage(error, "Không thể gửi duyệt khoá học. Vui lòng thử lại."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const copyCode = (code: string, id: string) => {
     const textarea = document.createElement("textarea");
@@ -314,6 +397,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                 e.target.value = "";
                 return;
               }
+              if (data.thumbnailUrl && !data.thumbnailUrl.startsWith("http")) courseService.deleteUpload(data.thumbnailUrl);
               setUploadingThumbnail(true);
               try {
                 const result = await courseService.uploadThumbnail(file);
@@ -594,6 +678,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                                       });
                                     };
 
+                                    if (lesson.videoUrl && !lesson.videoUrl.startsWith("http")) courseService.deleteUpload(lesson.videoUrl);
                                     setUploadingLesson(lesson.id);
                                     try {
                                       const duration = await getVideoDuration();
@@ -626,7 +711,7 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
                               value={lesson.durationSec}
                               onChange={(e) => updateLesson(section.id, lesson.id, { durationSec: Number(e.target.value) })}
                               className={`${inputCls} ${lesson.videoUrl && !lesson.videoUrl.startsWith("http") ? "bg-gray-100 text-gray-600" : ""}`}
-                              readOnly={lesson.videoUrl && !lesson.videoUrl.startsWith("http")}
+                              readOnly={Boolean(lesson.videoUrl && !lesson.videoUrl.startsWith("http"))}
                               placeholder="0"
                             />
                           </div>
@@ -897,9 +982,9 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => {
-            // Auto-save as draft when exiting new course creation mid-way
-            if (!course && data.title.trim()) {
+            if (data.title.trim()) {
               onSave(data);
+              if (course) onBack();
             } else {
               onBack();
             }
@@ -933,6 +1018,10 @@ export function CourseEditor({ course, saving = false, onSave, onBack }: Props) 
       {step === "info" && renderInfo()}
       {step === "sections" && renderSections()}
       {step === "preview" && renderPreview()}
+
+      {actionMessage && (
+        <p className="mt-4 max-w-4xl text-sm text-gray-600">{actionMessage}</p>
+      )}
 
       {/* Navigation */}
       <div className="flex items-center justify-between mt-8 pt-6 border-t max-w-4xl">

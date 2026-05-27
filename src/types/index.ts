@@ -26,6 +26,17 @@ export interface User {
   avatarUrl?: string;
   phone?: string;
   bio?: string;
+  headline?: string;
+  experience?: string;
+  expertise?: string;
+  portfolioUrl?: string;
+  teachingTopics?: string[];
+  status?: string;
+  payoutInfo?: {
+    bankName?: string;
+    accountNumber?: string;
+    accountHolder?: string;
+  };
   roles?: string[];
 }
 
@@ -108,6 +119,9 @@ export interface SearchParams {
   topicId?: string;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  minDurationSec?: number;
+  maxDurationSec?: number;
   sortBy?: "price_asc" | "price_desc" | "rating";
   page?: number;
   limit?: number;
@@ -194,6 +208,8 @@ export interface LessonProgress {
 export interface Review {
   _id: string;
   studentId: string;
+  studentName?: string;
+  studentAvatarUrl?: string;
   courseId: string;
   rating: number;
   comment?: string;

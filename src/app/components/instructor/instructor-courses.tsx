@@ -4,7 +4,10 @@ import { toast } from "sonner";
 import { courseService } from "../../../services/courseService";
 import { reviewService } from "../../../services/reviewService";
 import { formatPrice } from "../../../utils/price";
-import type { Course } from "../../../types";
+import { toFiniteNumber, toSafeInt } from "../../../utils/number";
+import type { Course, Lesson, Resource, Section } from "../../../types";
+import { CourseEditor } from "./course-editor";
+import type { Course as EditorCourse, Lesson as EditorLesson, Resource as EditorResource, Section as EditorSection } from "./instructor-types";
 
 interface Props {
   onCreateCourse?: () => void;
@@ -17,6 +20,103 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
   const [error, setError] = useState("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [ratingByCourseId, setRatingByCourseId] = useState<Record<string, string>>({});
+  const [showEditor, setShowEditor] = useState(false);
+  const [editorLoading, setEditorLoading] = useState(false);
+  const [editorCourse, setEditorCourse] = useState<EditorCourse | undefined>(undefined);
+
+  const mapStatusToEditor = (status?: string): EditorCourse["status"] => {
+    if (status === "SUBMITTED") return "PENDING";
+    if (status === "PUBLISHED") return "APPROVED";
+    if (status === "REJECTED" || status === "NEEDS_FIXES") return "REJECTED";
+    return "DRAFT";
+  };
+
+  const mapSectionToEditor = (section: Section, lessons: Lesson[], resourcesByLessonId: Record<string, EditorResource[]>) => {
+    const mappedLessons: EditorLesson[] = lessons
+      .filter((lesson) => lesson.sectionId === section._id)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((lesson) => ({
+        id: lesson._id,
+        title: lesson.title,
+        orderIndex: lesson.orderIndex,
+        videoUrl: lesson.videoUrl || "",
+        durationSec: lesson.durationSec || 0,
+        isPreview: Boolean(lesson.isPreview),
+        resources: resourcesByLessonId[lesson._id] || [],
+      }));
+
+    const mappedSection: EditorSection = {
+      id: section._id,
+      title: section.title,
+      orderIndex: section.orderIndex,
+      lessons: mappedLessons,
+    };
+
+    return mappedSection;
+  };
+
+  const openEditor = async (courseId?: string) => {
+    if (!courseId) {
+      setEditorCourse(undefined);
+      setShowEditor(true);
+      return;
+    }
+
+    try {
+      setEditorLoading(true);
+      const detail = await courseService.getCourseDetail(courseId);
+      const sections = [...(detail.sections || [])].sort((a, b) => a.orderIndex - b.orderIndex);
+      const lessons = [...(detail.lessons || [])];
+
+      const resourceEntries = await Promise.all(
+        lessons.map(async (lesson) => {
+          const sectionId = lesson.sectionId;
+          if (!sectionId) return [lesson._id, []] as const;
+          try {
+            const resources = await courseService.getLessonResources(courseId, sectionId, lesson._id);
+            const mappedResources: EditorResource[] = (resources || []).map((resource: Resource) => ({
+              id: resource._id,
+              type: (resource.type || "LINK") as "FILE" | "LINK",
+              name: resource.title,
+              url: resource.url,
+            }));
+            return [lesson._id, mappedResources] as const;
+          } catch {
+            return [lesson._id, []] as const;
+          }
+        }),
+      );
+
+      const resourcesByLessonId = Object.fromEntries(resourceEntries);
+      const rawCourse = detail.course as Course & {
+        objectives?: string[];
+        requirements?: string[];
+        outcomes?: string[];
+      };
+
+      const mappedCourse: EditorCourse = {
+        id: rawCourse.courseId,
+        title: rawCourse.title || "",
+        slug: rawCourse.slug || "",
+        description: rawCourse.description || "",
+        objectives: rawCourse.objectives && rawCourse.objectives.length > 0 ? rawCourse.objectives : [""],
+        requirements: rawCourse.requirements && rawCourse.requirements.length > 0 ? rawCourse.requirements : [""],
+        outcomes: rawCourse.outcomes && rawCourse.outcomes.length > 0 ? rawCourse.outcomes : [""],
+        topicId: rawCourse.topicId || "web",
+        thumbnailUrl: rawCourse.thumbnailUrl || "",
+        basePrice: Number(rawCourse.basePrice) || 0,
+        salePrice: Number(rawCourse.salePrice) || 0,
+        sections: sections.map((section) => mapSectionToEditor(section, lessons, resourcesByLessonId)),
+        coupons: [],
+        status: mapStatusToEditor(rawCourse.status),
+      };
+
+      setEditorCourse(mappedCourse);
+      setShowEditor(true);
+    } finally {
+      setEditorLoading(false);
+    }
+  };
 
   const loadCourses = async () => {
     try {
@@ -31,7 +131,9 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
         courses.map(async (course) => {
           try {
             const stats = await reviewService.getReviewStats(course.courseId);
-            return [course.courseId, `${stats.ratingAvg.toFixed(1)} (${stats.ratingCount})`] as const;
+            const ratingAvg = toFiniteNumber(stats.ratingAvg, 0);
+            const ratingCount = toSafeInt(stats.ratingCount, 0);
+            return [course.courseId, `${ratingAvg.toFixed(1)} (${ratingCount})`] as const;
           } catch {
             return [course.courseId, "N/A"] as const;
           }
@@ -84,6 +186,31 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
       setActingId(null);
     }
   };
+
+  if (showEditor) {
+    return (
+      <div>
+        {editorLoading ? (
+          <div className="rounded-xl border bg-white py-16 text-center text-sm text-gray-500">
+            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
+            Dang tai du lieu khoa hoc...
+          </div>
+        ) : (
+          <CourseEditor
+            course={editorCourse}
+            onSave={() => {
+              void loadCourses();
+            }}
+            onBack={() => {
+              setShowEditor(false);
+              setEditorCourse(undefined);
+              void loadCourses();
+            }}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -146,6 +273,16 @@ export function InstructorCoursesPage({ onCreateCourse, onEditCourse }: Props) {
                         <Pencil size={13} /> Sửa
                       </button>
                     )}
+                    <button
+                      onClick={() => {
+                        void openEditor(course.courseId);
+                      }}
+                      disabled={isActing}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-2 text-xs text-emerald-700 disabled:opacity-40"
+                      style={{ fontWeight: 600 }}
+                    >
+                      <Pencil size={13} /> Chinh sua
+                    </button>
                     <button
                       onClick={() => {
                         void submitCourse(course.courseId);
