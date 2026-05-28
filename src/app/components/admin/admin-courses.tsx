@@ -13,6 +13,8 @@ function formatDuration(sec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+const PAGE_SIZE = 10;
+
 export function AdminCourses() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [selected, setSelected] = useState<CourseDetailResponse | null>(null);
@@ -22,17 +24,22 @@ export function AdminCourses() {
   const [actingCourseId, setActingCourseId] = useState<string | null>(null);
   const [status, setStatus] = useState<"ALL" | "SUBMITTED" | "NEEDS_FIXES" | "PUBLISHED">("ALL");
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  const loadCourses = async () => {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const loadCourses = async (p: number, s: typeof status) => {
     try {
       setLoading(true);
       setError("");
       const res = await adminService.getSubmittedCourses({
-        status: status === "ALL" ? undefined : status,
-        page: 1,
-        limit: 100
+        status: s === "ALL" ? undefined : s,
+        page: p,
+        limit: PAGE_SIZE,
       });
       setCourses((res.items || []) as Course[]);
+      setTotal(res.total || 0);
     } catch {
       setError("Không thể tải danh sách khóa học.");
     } finally {
@@ -41,16 +48,19 @@ export function AdminCourses() {
   };
 
   useEffect(() => {
-    void loadCourses();
-  }, [status]);
+    void loadCourses(page, status);
+  }, [page, status]);
 
-  const stats = useMemo(() => {
-    return {
-      total: courses.length,
-      lessons: courses.reduce((sum, c) => sum + (c.totalLessons || 0), 0),
-      sections: courses.reduce((sum, c) => sum + (c.totalSections || 0), 0),
-    };
-  }, [courses]);
+  const handleStatusChange = (s: typeof status) => {
+    setStatus(s);
+    setPage(1);
+  };
+
+  const stats = useMemo(() => ({
+    total,
+    lessons: courses.reduce((sum, c) => sum + (c.totalLessons || 0), 0),
+    sections: courses.reduce((sum, c) => sum + (c.totalSections || 0), 0),
+  }), [total, courses]);
 
   const loadCourseDetail = async (courseId: string) => {
     try {
@@ -71,7 +81,7 @@ export function AdminCourses() {
       ]);
       toast.success("Đã xuất bản khoá học thành công!");
       setSelected(null);
-      await loadCourses();
+      await loadCourses(page, status);
     } catch (err: unknown) {
       const isTimeout = (err as Error)?.message === 'TIMEOUT';
       toast.error(isTimeout ? "Yêu cầu hết thời gian. Vui lòng thử lại." : "Không thể xuất bản khoá học. Vui lòng thử lại.");
@@ -89,7 +99,7 @@ export function AdminCourses() {
       ]);
       toast.success("Đã trả về cho giảng viên sửa!");
       setSelected(null);
-      await loadCourses();
+      await loadCourses(page, status);
     } catch (err: unknown) {
       const isTimeout = (err as Error)?.message === 'TIMEOUT';
       toast.error(isTimeout ? "Yêu cầu hết thời gian. Vui lòng thử lại." : "Không thể trả về. Vui lòng thử lại.");
@@ -316,7 +326,7 @@ export function AdminCourses() {
         ] as const).map((item) => (
           <button
             key={item.key}
-            onClick={() => setStatus(item.key)}
+            onClick={() => handleStatusChange(item.key)}
             className={`rounded-full px-4 py-2 font-semibold transition ${status === item.key ? "bg-[#1a1a2e] text-white text-base" : "border bg-white text-gray-600 hover:bg-gray-50 text-sm"
               }`}
             style={{
@@ -383,6 +393,46 @@ export function AdminCourses() {
             );
           })}
           {detailLoading ? <p className="text-xs text-gray-500">Đang tải chi tiết khóa học...</p> : null}
+        </div>
+      )}
+
+      {!loading && !error && totalPages > 1 && (
+        <div className="mt-5 flex items-center justify-center gap-1">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            ←
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+            .reduce<(number | "...")[]>((acc, p, idx, arr) => {
+              if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("...");
+              acc.push(p);
+              return acc;
+            }, [])
+            .map((p, i) =>
+              p === "..." ? (
+                <span key={`ellipsis-${i}`} className="px-2 text-sm text-gray-400">…</span>
+              ) : (
+                <button
+                  key={p}
+                  onClick={() => setPage(p as number)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${page === p ? "bg-[#1a1a2e]" : "border text-gray-600 hover:bg-gray-50"}`}
+                  style={page === p ? { color: "#FFFFFF" } : undefined}
+                >
+                  {p}
+                </button>
+              )
+            )}
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+            className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            →
+          </button>
         </div>
       )}
     </div>

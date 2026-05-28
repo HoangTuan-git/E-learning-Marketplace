@@ -32,6 +32,9 @@ function resolvePostLoginPath(roles?: string[]): string | null {
   if (normalizedRoles.includes("ADMIN")) {
     return "/admin";
   }
+  if (normalizedRoles.includes("INSTRUCTOR")) {
+    return "/instructor";
+  }
   return null;
 }
 
