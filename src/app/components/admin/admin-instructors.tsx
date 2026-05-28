@@ -9,6 +9,8 @@ import { getImageUrl } from "../../../utils/url";
 
 type AppStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+const PAGE_SIZE = 10;
+
 const DEFAULT_AVATAR_URL = "https://ui-avatars.com/api/?name=User&background=E5E7EB&color=111827&size=128";
 
 function pickString(...values: unknown[]): string {
@@ -77,34 +79,39 @@ export function AdminInstructors() {
   const [error, setError] = useState("");
   const [actingUserId, setActingUserId] = useState<string | null>(null);
   const [counts, setCounts] = useState({ PENDING: 0, APPROVED: 0, REJECTED: 0 });
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const loadCounts = async () => {
     try {
       const [pending, approved, rejected] = await Promise.all([
-        adminService.getApplications({ status: "PENDING", page: 1, limit: 1000 }),
-        adminService.getApplications({ status: "APPROVED", page: 1, limit: 1000 }),
-        adminService.getApplications({ status: "REJECTED", page: 1, limit: 1000 }),
+        adminService.getApplications({ status: "PENDING", page: 1, limit: 1 }),
+        adminService.getApplications({ status: "APPROVED", page: 1, limit: 1 }),
+        adminService.getApplications({ status: "REJECTED", page: 1, limit: 1 }),
       ]);
       setCounts({
-        PENDING: (pending.items || []).length,
-        APPROVED: (approved.items || []).length,
-        REJECTED: (rejected.items || []).length,
+        PENDING: pending.total || 0,
+        APPROVED: approved.total || 0,
+        REJECTED: rejected.total || 0,
       });
     } catch {
       // giữ counts cũ nếu lỗi
     }
   };
 
-  const loadApplications = async () => {
+  const loadApplications = async (p: number, s: typeof status) => {
     try {
       setLoading(true);
       setError("");
       const res = await adminService.getApplications({
-        status: status === "ALL" ? undefined : status,
-        page: 1,
-        limit: 100,
+        status: s === "ALL" ? undefined : s,
+        page: p,
+        limit: PAGE_SIZE,
       });
       setApplications(res.items || []);
+      setTotal(res.total || 0);
     } catch {
       setError("Không thể tải danh sách đơn đăng ký giảng viên.");
     } finally {
@@ -117,8 +124,13 @@ export function AdminInstructors() {
   }, []);
 
   useEffect(() => {
-    void loadApplications();
-  }, [status]);
+    void loadApplications(page, status);
+  }, [page, status]);
+
+  const handleStatusChange = (s: typeof status) => {
+    setStatus(s);
+    setPage(1);
+  };
 
   const handleApprove = async (userId: string) => {
     Modal.confirm({
@@ -131,7 +143,7 @@ export function AdminInstructors() {
           setActingUserId(userId);
           await adminService.approveInstructor(userId);
           message.success("Đã duyệt giảng viên thành công!");
-          await Promise.all([loadApplications(), loadCounts()]);
+          await Promise.all([loadApplications(page, status), loadCounts()]);
         } catch (err: any) {
           message.error(err.response?.data?.message || "Duyệt thất bại");
         } finally {
@@ -153,7 +165,7 @@ export function AdminInstructors() {
           setActingUserId(userId);
           await adminService.rejectInstructor(userId);
           message.success("Đã từ chối đơn đăng ký!");
-          await Promise.all([loadApplications(), loadCounts()]);
+          await Promise.all([loadApplications(page, status), loadCounts()]);
         } catch (err: any) {
           message.error(err.response?.data?.message || "Từ chối thất bại");
         } finally {
@@ -174,7 +186,7 @@ export function AdminInstructors() {
         ] as const).map((item) => (
           <button
             key={item.key}
-            onClick={() => setStatus(item.key)}
+            onClick={() => handleStatusChange(item.key)}
             className={`rounded-full px-4 py-2 font-semibold transition ${status === item.key ? "bg-[#1a1a2e] text-white text-base" : "border bg-white text-gray-600 hover:bg-gray-50 text-sm"
               }`}
             style={{
@@ -239,6 +251,46 @@ export function AdminInstructors() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {!loading && !error && totalPages > 1 && (
+        <div className="mt-5 flex items-center justify-center gap-1">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            ←
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+            .reduce<(number | "...")[]>((acc, p, idx, arr) => {
+              if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("...");
+              acc.push(p);
+              return acc;
+            }, [])
+            .map((p, i) =>
+              p === "..." ? (
+                <span key={`ellipsis-${i}`} className="px-2 text-sm text-gray-400">…</span>
+              ) : (
+                <button
+                  key={p}
+                  onClick={() => setPage(p as number)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${page === p ? "bg-[#1a1a2e]" : "border text-gray-600 hover:bg-gray-50"}`}
+                  style={page === p ? { color: "#FFFFFF" } : undefined}
+                >
+                  {p}
+                </button>
+              )
+            )}
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+            className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+          >
+            →
+          </button>
         </div>
       )}
     </div>
