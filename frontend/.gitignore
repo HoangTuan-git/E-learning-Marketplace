@@ -1,4 +1,1 @@
-.env
-/node_modules
-/dist
-.claude
+# Nothing extra — root .gitignore covers all frontend needs

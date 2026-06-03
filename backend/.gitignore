@@ -1,7 +1,9 @@
-.env
-node_modules/
-*.docx
-#ignore markdown files except for README.md
-!README.md
-*.md 
+# Kubernetes configs (sensitive)
 k8s/
+
+# Doc files
+*.docx
+
+# Markdown (except README)
+*.md
+!README.md
