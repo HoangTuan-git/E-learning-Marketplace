@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle, Loader2, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import { learningService } from "../../../services/learningService";
 import type { CourseDetailResponse, LessonProgress } from "../../../types";
+import { getMediaUrl } from "../../../utils/url";
 
 interface Props {
   onBack: () => void;
@@ -100,6 +101,7 @@ export function StudentPlayer({ onBack, courseId }: Props) {
   }, [detail, currentLessonId]);
 
   const currentVideoUrl = currentLesson?.videoUrl;
+  const resolvedVideoUrl = useMemo(() => getMediaUrl(currentVideoUrl), [currentVideoUrl]);
   const currentYouTubeId = useMemo(() => extractYouTubeVideoId(currentVideoUrl), [currentVideoUrl]);
   const shouldSendHeartbeat = Boolean(currentLessonId) && (Boolean(currentYouTubeId) || isPlaying);
 
@@ -190,14 +192,14 @@ export function StudentPlayer({ onBack, courseId }: Props) {
                   allowFullScreen
                 />
               </div>
-            ) : currentVideoUrl ? (
+            ) : resolvedVideoUrl ? (
               <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black">
                 <video
                   ref={videoRef}
-                  key={currentLesson._id}
+                  key={currentLesson?._id || currentLessonId || "current-lesson"}
                   controls
                   className="w-full h-full object-contain"
-                  src={currentVideoUrl}
+                  src={resolvedVideoUrl}
                   onLoadedMetadata={(e) => {
                     const video = e.target as HTMLVideoElement;
                     if (savedWatchTime > 0 && !isNaN(video.duration)) {

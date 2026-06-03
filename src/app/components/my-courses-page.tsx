@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Star, Play, Clock, BookOpen } from "lucide-react";
 import { learningService } from "../../services/learningService";
+import { getThumbnailUrl } from "../../utils/url";
 
 interface PurchasedCourse {
   id: string;
@@ -34,7 +35,7 @@ export function MyCoursesPage() {
           id: course.courseId,
           title: course.titleSnapshot,
           instructor: "Giảng viên",
-          image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400&h=250&fit=crop",
+          image: getThumbnailUrl(course.thumbnailUrl, "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400&h=250&fit=crop"),
           rating: 4.5,
           progress: course.progressPercent,
           totalLessons: 100,

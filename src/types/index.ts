@@ -189,6 +189,7 @@ export interface Enrollment {
   courseId: string;
   instructorId: string;
   titleSnapshot: string;
+  thumbnailUrl?: string;
   status: "ACTIVE" | "COMPLETED";
   progressPercent: number;
   enrolledAt: string;
