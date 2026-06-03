@@ -116,17 +116,6 @@ export function CheckoutPage() {
             </div>
           </div>
 
-          {paymentMethod === "card" && (
-            <div className="space-y-3">
-              <input placeholder="Số thẻ" className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
-              <div className="grid grid-cols-2 gap-3">
-                <input placeholder="MM/YY" className="border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
-                <input placeholder="CVV" className="border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
-              </div>
-              <input placeholder="Tên chủ thẻ" className="w-full border rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#3dcbb1]" />
-            </div>
-          )}
-
           {paymentMethod === "bank" && (
             <div className="bg-gray-50 rounded-lg p-4 text-sm text-gray-600">
               <p style={{ fontWeight: 600 }}>Thông tin chuyển khoản:</p>
